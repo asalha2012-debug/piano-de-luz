@@ -62,9 +62,13 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .prog{height:12px;border-radius:6px;background:#222a37;overflow:hidden;margin-top:10px}
 .prog i{display:block;height:100%;width:0;background:var(--r);transition:width .2s}
 #recTime{font-variant-numeric:tabular-nums;color:var(--bad);font-weight:700}
-.hq{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
-.hq summary{cursor:pointer;min-height:32px}
-.hq a{color:var(--r)}
+.sub{font-size:16px;margin:16px 0 8px}
+#stemBox{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
+#stemBox audio{width:100%;max-width:520px}
+.stems{list-style:none;margin:0 0 12px;padding:0}
+.stems li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.stems label{flex:1 1 240px;color:var(--ink);font-size:16px}
+.stems audio{flex:1 1 260px;height:40px}
 .songs{list-style:none;margin:8px 0 0;padding:0}
 .songs h3{font-size:14px;color:var(--mute);margin:12px 0 2px;font-weight:600}
 .songs li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
@@ -74,7 +78,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v2.0.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v2.1.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega un link de YouTube o de un archivo MIDI (.mid)" aria-label="Link de YouTube o del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
@@ -92,12 +96,13 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
     <ol class="steps" id="convSteps">
       <li>Toca <b id="recHint">Grabar</b>. En el computador elige <b>esta pestaña</b> y marca <b>"Compartir audio de la pestaña"</b>.</li>
       <li>Dale play al video. Puedes grabar la canción completa o solo la parte que quieres aprender.</li>
-      <li>Toca <b>Detener y convertir</b>. La página escucha la grabación y la convierte en notas.</li>
+      <li>Toca <b>Detener</b>. Luego toca <b>Separar instrumentos</b>: la página divide la grabación en voz, piano, guitarra, bajo, batería y otros.</li>
+      <li>Escucha cada instrumento, marca los que quieres y toca <b>Convertir los marcados a notas</b>. Esas notas son las que aparecen en el piano.</li>
     </ol>
     <div class="row">
       <button id="recTab">⏺ Grabar audio de esta pestaña</button>
       <button id="recMic">🎤 Grabar con el micrófono</button>
-      <button id="recStop" class="main" disabled>■ Detener y convertir</button>
+      <button id="recStop" class="main" disabled>■ Detener</button>
       <button id="dlRec" disabled>Descargar grabación</button>
       <span id="recTime"></span>
     </div>
@@ -110,17 +115,21 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
     </div>
     <div class="prog" id="convProgBox" hidden><i id="convProg"></i></div>
     <p class="small" id="convMsg" style="margin:8px 0 0"></p>
-    <details class="hq" open>
-      <summary><b>Conversión de alta calidad</b> (recomendada, tarda de 5 a 15 minutos)</summary>
-      <ol class="steps" style="margin-top:8px">
-        <li>Graba el video con el botón de arriba y toca <b>Descargar grabación</b>. También sirve un mp3 que ya tengas.</li>
-        <li>Sube el archivo a <b>Google Drive</b> o <b>Dropbox</b> y compártelo como <b>"Cualquier persona con el enlace"</b>. Copia ese link.</li>
-        <li>Abre <a href="https://github.com/asalha2012-debug/piano-de-luz/actions/workflows/convertir.yml" target="_blank" rel="noopener">Convertir canción en GitHub</a>, toca <b>Run workflow</b>, pega el link, escribe el nombre, elige el tipo de audio y vuelve a tocar <b>Run workflow</b>.</li>
-        <li><b>Piano solo:</b> cuando el círculo se pone verde, recarga esta página y la canción aparece en <b>Mis canciones</b>.</li>
-        <li><b>Canción:</b> primero se separa en voz, piano, guitarra, bajo, batería y otros. Te llega un aviso de GitHub con la lista: <b>marca los instrumentos que quieres</b> (puedes escuchar cada pista) y marca <b>Convertir ahora</b>. Cuando termine, te deja un comentario y la canción aparece en <b>Mis canciones</b>. Ver <a href="https://github.com/asalha2012-debug/piano-de-luz/issues?q=label%3Aseparacion" target="_blank" rel="noopener">canciones separadas</a>.</li>
-      </ol>
-      <p class="small" style="margin:0">Usa modelos especializados: uno de piano (ByteDance) y, para canciones con voz, primero separa la voz, el bajo y los instrumentos (Demucs). En las canciones tú eliges qué instrumentos pasar a notas: por ejemplo solo la voz y el bajo (fácil), o también el piano y la guitarra (completa).</p>
-    </details>
+    <div id="stemBox" hidden>
+      <h3 class="sub">Tu pedazo de canción</h3>
+      <audio id="recAudio" controls></audio>
+      <div class="row" style="margin-top:8px">
+        <button id="sepBtn" class="main" disabled>Separar instrumentos</button>
+        <button id="convAll" disabled>Convertir todo junto, sin separar</button>
+      </div>
+      <div class="prog" id="sepProgBox" hidden><i id="sepProg"></i></div>
+      <p class="small" id="sepMsg" style="margin:8px 0 0"></p>
+      <div id="stemList" hidden>
+        <h3 class="sub">Escucha cada instrumento y marca los que quieres en el piano</h3>
+        <ul class="stems" id="stems"></ul>
+        <button id="stemConv" class="main">Convertir los marcados a notas</button>
+      </div>
+    </div>
   </section>
   <div id="stageWrap">
     <canvas id="stage"></canvas>
@@ -725,7 +734,7 @@ function fixUrl(u){
 const isMidi=buf=>{const d=new Uint8Array(buf.slice(0,4096));for(let i=0;i+3<d.length;i++)if(d[i]===77&&d[i+1]===84&&d[i+2]===104&&d[i+3]===100)return true;return false};
 async function loadBuffer(buf,title){
   if(!isMidi(buf)){const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,200))).trim().toLowerCase();
-    if(!head.startsWith('<')){showConv(null,title);return transcribeBuffer(buf,title)}}
+    if(!head.startsWith('<')){showConv(null,title);return prepareClip(buf,title)}}
   try{setSong(parseMidi(buf),title)}catch(e){
     const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,200))).trim().toLowerCase();
     if(head.startsWith('<'))msg('Ese link abre una página web, no un archivo MIDI. Busca en esa página el botón de descarga del .mid y copia ese link, o descárgalo y usa "Abrir archivo".',1);
@@ -777,12 +786,12 @@ async function startRec(kind){
     const r=rec;rec=null;$('recStop').disabled=true;$('recTab').disabled=$('recMic').disabled=false;
     const blob=new Blob(chunks,{type:r.mimeType||'audio/webm'});lastRec=blob;$('dlRec').disabled=false;
     if(blob.size<2000){$('convMsg').textContent='La grabación quedó vacía. Intenta de nuevo y dale play al video.';return}
-    transcribeBuffer(await blob.arrayBuffer(),convTitle)};
+    $('convMsg').textContent='';prepareClip(await blob.arrayBuffer(),convTitle)};
   recStream.getAudioTracks()[0].onended=()=>{if(rec&&rec.state==='recording')rec.stop()};
   rec.start(1000);recT0=performance.now();
   recTimer=setInterval(()=>{const s=Math.round((performance.now()-recT0)/1000);$('recTime').textContent=`● ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`},500);
   $('recStop').disabled=false;$('recTab').disabled=$('recMic').disabled=true;
-  $('convMsg').textContent='Grabando. Dale play al video y, cuando termine la parte que quieres, toca "Detener y convertir".';
+  $('convMsg').textContent='Grabando. Dale play al video y, cuando termine la parte que quieres, toca "Detener".';
 }
 $('recTab').onclick=()=>startRec('tab');
 $('recMic').onclick=()=>startRec('mic');
@@ -892,6 +901,120 @@ $('saveSong').onclick=()=>{if(!song)return;const r=v=>Math.round(v*1000)/1000;
   try{localStorage.setItem(LS,JSON.stringify(a));msg(`Guardada en Mis canciones: ${song.title}.`)}catch(e){msg('No pude guardarla: el navegador no tiene espacio o no permite guardar.',1)}
   renderSongs()};
 renderSongs();
+/* ---------- Separar instrumentos en el navegador (HTDemucs 6 pistas, unblend) ---------- */
+const STEMS=[['vocals','Voz','melodía, mano derecha'],['piano','Piano','las dos manos'],['guitar','Guitarra','acordes en las dos manos'],
+  ['bass','Bajo','mano izquierda'],['other','Otros instrumentos','teclados, cuerdas, vientos'],['drums','Batería','no tiene notas']];
+let clip=null,clipBytes=null,clipTitle='',separator=null,stemRes=null,stemUrls=[];
+function wavUrl(chs,sr){const n=chs[0].length,c=chs.length,b=new ArrayBuffer(44+n*c*2),v=new DataView(b);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*c*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,c,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*c*2,true);v.setUint16(32,c*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*c*2,true);
+  let o=44;for(let i=0;i<n;i++)for(let k=0;k<c;k++){const s=Math.max(-1,Math.min(1,chs[k][i]));v.setInt16(o,s*32767,true);o+=2}
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+async function toRate(chs,srcRate,rate,channels){
+  const off=new OfflineAudioContext(channels,Math.max(1,Math.ceil(chs[0].length*rate/srcRate)),rate),b=off.createBuffer(chs.length,chs[0].length,srcRate);
+  chs.forEach((c,i)=>b.copyToChannel(c,i));const s=off.createBufferSource();s.buffer=b;s.connect(off.destination);s.start();return off.startRendering()}
+async function prepareClip(bytes,title){
+  playing=false;updPlay();stopAll();ensureAudio();
+  clipTitle=title||'Canción';clipBytes=bytes;stemRes=null;stemUrls.forEach(URL.revokeObjectURL);stemUrls=[];
+  $('conv').hidden=false;$('stemBox').hidden=false;$('stemList').hidden=true;$('sepMsg').textContent='Leyendo el audio…';
+  try{const dec=await ctx.decodeAudioData(bytes.slice(0));
+    const chs=[...Array(dec.numberOfChannels)].map((_,i)=>dec.getChannelData(i));
+    clip=await toRate(chs.length>1?chs.slice(0,2):[chs[0],chs[0]],dec.sampleRate,44100,2);
+    const u=wavUrl([clip.getChannelData(0),clip.getChannelData(1)],44100);stemUrls.push(u);$('recAudio').src=u;
+    $('sepMsg').textContent=`Grabación lista: ${Math.round(clip.duration)} segundos. Escúchala y, si está bien, toca "Separar instrumentos".`;
+    $('sepBtn').disabled=false;$('convAll').disabled=false;
+    $('stemBox').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){$('sepMsg').textContent='No pude leer ese audio.'}
+}
+function sepProgress(p,t){$('sepProgBox').hidden=p===null;$('sepProg').style.width=Math.round((p||0)*100)+'%';if(t)$('sepMsg').textContent=t}
+async function separateClip(){
+  if(!clip)return;$('sepBtn').disabled=true;$('convAll').disabled=true;
+  try{
+    if(!separator){
+      sepProgress(0,'Preparando el separador…');
+      const {Separator}=await import('./vendor/unblend/index.js');
+      separator=await Separator.load('htdemucs_6s',{precision:'fp16',wasmPaths:new URL('vendor/unblend/ort/',location.href).href,
+        onProgress:(ph,l,t)=>sepProgress(ph==='download'&&t?l/t*0.9:0.95,ph==='download'?`Descargando el separador de instrumentos: ${Math.round(l/1048576)} de ${Math.round((t||0)/1048576)} MB (solo la primera vez)…`:'Preparando el separador…')});
+    }
+    sepProgress(0,`Separando instrumentos (${separator.backend==='webgpu'?'con la tarjeta gráfica':'sin tarjeta gráfica, tarda más'})…`);
+    const r=await separator.separate(clip,{shifts:0,onProgress:p=>sepProgress(p.fraction,`Separando instrumentos… ${Math.round(p.fraction*100)}%`)});
+    const mixL=clip.getChannelData(0),mixR=clip.getChannelData(1);let mx=0;for(let i=0;i<mixL.length;i++)mx+=mixL[i]*mixL[i]+mixR[i]*mixR[i];
+    const ref=Math.sqrt(mx/(2*mixL.length))+1e-9;
+    stemRes={};
+    for(const[k]of STEMS){const il=r.stems[k];if(!il)continue;const n=il.length/2,L=new Float32Array(n),R=new Float32Array(n);let e=0;
+      for(let i=0;i<n;i++){L[i]=il[2*i];R[i]=il[2*i+1];e+=L[i]*L[i]+R[i]*R[i]}
+      const db=20*Math.log10(Math.sqrt(e/(2*n))/ref+1e-9),u=wavUrl([L,R],44100);stemUrls.push(u);stemRes[k]={L,R,db,url:u}}
+    renderStems();sepProgress(null,'Listo. Escucha cada instrumento y marca los que quieres convertir en notas.');
+  }catch(e){console.error(e);const m=String(e.message||e);sepProgress(null,/fetch|network|descarg/i.test(m)?'No pude descargar el separador de instrumentos. Revisa tu conexión a internet y vuelve a intentar.':'No pude separar los instrumentos ('+m+'). Prueba con Chrome actualizado en el computador, o usa "Convertir todo junto".');}
+  $('sepBtn').disabled=false;$('convAll').disabled=false;
+}
+function nivel(db){return db>-12?['fuerte','🔊']:db>-20?['medio','🔉']:db>-30?['suave','🔈']:['casi no suena','🔇']}
+function renderStems(){
+  const ul=$('stems');ul.innerHTML='';
+  for(const[k,nom,desc]of STEMS){const s=stemRes[k];if(!s)continue;const[nv,ic]=nivel(s.db),drum=k==='drums';
+    const li=document.createElement('li'),lab=document.createElement('label'),cb=document.createElement('input'),t=document.createElement('span'),au=document.createElement('audio');
+    cb.type='checkbox';cb.id='stem-'+k;cb.disabled=drum;cb.checked=!drum&&['vocals','piano','bass'].includes(k)&&s.db>-20;
+    t.innerHTML=`<b></b> <span class="small"></span>`;t.querySelector('b').textContent=nom;t.querySelector('.small').textContent=`${ic} ${nv} · ${desc}`;
+    lab.append(cb,t);au.controls=true;au.preload='none';au.src=s.url;li.append(lab,au);ul.appendChild(li)}
+  $('stemList').hidden=false;$('stemList').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function bpEvents(mono22,onT,frT,minLen){
+  if(!window.BP)await loadScript('vendor/basic-pitch.min.js');
+  if(!bpModel)bpModel=new BP.BasicPitch('vendor/basic-pitch/model.json');
+  const fr=[],on=[],co=[];
+  await bpModel.evaluateModel(mono22,(f,o,c)=>{for(const x of f)fr.push(x);for(const x of o)on.push(x);for(const x of c)co.push(x)},()=>{});
+  return BP.noteFramesToTime(BP.addPitchBendsToNoteEvents(co,BP.outputToNotesPoly(fr,on,onT,frT,minLen,true,null,null,true)))
+    .map(n=>({midi:n.pitchMidi,time:n.startTimeSeconds,dur:n.durationSeconds,vel:Math.min(1,n.amplitude)}));
+}
+function monoLine(ns,pickHigh){ // una sola nota a la vez
+  ns=ns.slice().sort((a,b)=>a.time-b.time);const out=[];
+  for(const n of ns){const l=out[out.length-1];
+    if(l&&n.time-l.time<0.07){if(pickHigh?n.vel>l.vel:n.midi<l.midi)out[out.length-1]=n;continue}
+    if(l&&l.time+l.dur>n.time+0.06&&n.vel<l.vel*0.6)continue;out.push(n)}
+  for(let i=0;i<out.length-1;i++)out[i].dur=Math.max(0.08,Math.min(out[i].dur,out[i+1].time-out[i].time-0.02));return out}
+function toRangeJS(ns,lo,hi){if(!ns.length)return ns;const ps=ns.map(n=>n.midi).sort((a,b)=>a-b),med=ps[ps.length>>1];let sh=0;
+  while(med+sh>hi)sh-=12;while(med+sh<lo)sh+=12;return ns.map(n=>({...n,midi:Math.min(108,Math.max(21,n.midi+sh))}))}
+function splitHandsJS(ns,maxn){ns=ns.slice().sort((a,b)=>a.time-b.time);const out=[];
+  for(let i=0;i<ns.length;){let j=i;while(j+1<ns.length&&ns[j+1].time-ns[i].time<0.05)j++;
+    let g=ns.slice(i,j+1);if(maxn)g=g.sort((a,b)=>b.vel-a.vel).slice(0,maxn);g.sort((a,b)=>a.midi-b.midi);
+    let cut=60;const ps=g.map(n=>n.midi);
+    if(g.length>1&&ps[ps.length-1]-ps[0]>=12){let k=0,gm=0;for(let q=0;q<ps.length-1;q++)if(ps[q+1]-ps[q]>gm){gm=ps[q+1]-ps[q];k=q}if(gm>=5)cut=Math.min(64,Math.max(52,ps[k]+1))}
+    g.forEach(n=>out.push({...n,hand:n.midi>=cut?'R':'L'}));i=j+1}
+  return out}
+async function convertStems(){
+  const chosen=STEMS.filter(([k])=>stemRes&&stemRes[k]&&$('stem-'+k)&&$('stem-'+k).checked);
+  if(!chosen.length){$('sepMsg').textContent='Marca al menos un instrumento.';return}
+  $('stemConv').disabled=true;let all=[],names=[];
+  try{
+    for(let i=0;i<chosen.length;i++){const[k,nom]=chosen[i];
+      sepProgress(i/chosen.length,`Convirtiendo ${nom} en notas (${i+1} de ${chosen.length})…`);
+      const s=stemRes[k],mono=new Float32Array(s.L.length);let pk=0;for(let q=0;q<mono.length;q++){mono[q]=(s.L[q]+s.R[q])/2;pk=Math.max(pk,Math.abs(mono[q]))}
+      if(pk<1e-3)continue;for(let q=0;q<mono.length;q++)mono[q]*=0.9/pk;
+      const m22=(await toRate([mono],44100,22050,1)).getChannelData(0);
+      let ns;
+      if(k==='vocals'){ns=toRangeJS(monoLine((await bpEvents(m22,0.5,0.3,11)).filter(n=>n.vel>0.2),true),64,74).map(n=>({...n,hand:'R'}))}
+      else if(k==='bass'){ns=toRangeJS(monoLine((await bpEvents(m22,0.5,0.3,11)).filter(n=>n.vel>0.2&&n.midi<64),false),40,50).map(n=>({...n,hand:'L'}))}
+      else if(k==='piano'){ns=splitHandsJS((await bpEvents(m22,0.5,0.3,11)).filter(n=>n.vel>0.2&&n.midi>=21&&n.midi<=108))}
+      else{ns=splitHandsJS((await bpEvents(m22,0.6,0.35,11)).filter(n=>n.vel>0.28&&n.midi>=36&&n.midi<=96),3)}
+      if(ns.length){all=all.concat(ns);names.push(`${nom} (${ns.length} notas)`)}
+    }
+    if(!all.length)throw new Error('no salieron notas claras de esos instrumentos');
+    all.sort((a,b)=>a.time-b.time);
+    const{beat,phase}=estimateBeat(all);let start=phase;while(start>all[0].time)start-=beat;
+    all.forEach(n=>n.time=Math.max(0,n.time-start));
+    const end=Math.max(...all.map(n=>n.time+n.dur)),measures=[];for(let x=0;x<=end+beat*4;x+=beat*4)measures.push(x);
+    raw={bpm:Math.round(60/beat)};$('dlMidi').disabled=false;
+    setSong({notes:all,measures,info:`Convertido: ${names.join(', ')}. Tempo aproximado ${raw.bpm} pulsos por minuto.`},`${clipTitle} (${chosen.map(c=>c[1]).join(' + ')})`);
+    sepProgress(null,`Listo. La canción ya está en el piano: ${names.join(', ')}. Puedes guardarla en Mis canciones.`);
+    $('stageWrap').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){console.error(e);sepProgress(null,'No pude convertir: '+(e.message||e))}
+  $('stemConv').disabled=false;
+}
+$('sepBtn').onclick=separateClip;
+$('stemConv').onclick=convertStems;
+$('convAll').onclick=()=>{if(clipBytes)transcribeBuffer(clipBytes.slice(0),clipTitle)};
+window.__pdlTest={prepareClip,renderStems,convertStems,setStems:s=>{stemRes=s}};
 window.__pdl={get notes(){return notes}};
 
 renderHist();
