@@ -1,18 +1,10 @@
 [
  {
-  "titulo": "Für Elise (prueba)",
+  "titulo": "Für Elise (Beethoven)",
   "archivo": "fur-elise-prueba.mid",
   "version": "Piano",
   "notas": 1052,
   "fecha": "2026-12-20",
   "tempo": 129
- },
- {
-  "titulo": "Prueba piano",
-  "archivo": "prueba-piano.mid",
-  "version": "Piano",
-  "notas": 45,
-  "fecha": "2026-12-20",
-  "tempo": 120
  }
 ]
