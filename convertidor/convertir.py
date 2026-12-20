@@ -201,8 +201,9 @@ def modo_separar(path, nombre, carpeta):
         y, _ = librosa.load(dst, sr=22050, mono=True)
         # nivel: energía de los momentos en que la pista suena, relativa a la mezcla
         fr = librosa.feature.rms(y=y)[0]
-        activo = float(np.mean(fr > 0.1 * (fr.max() + 1e-9))) if fr.max() > 1e-4 else 0.0
         db = 20 * np.log10(np.sqrt(np.mean(y ** 2)) / ref + 1e-9)
+        # momentos en que la pista suena de verdad (no solo ruido de la separación)
+        activo = float(np.mean(fr > max(0.1 * fr.max(), 0.03 * ref))) if db > -40 else 0.0
         nivel = 'fuerte' if db > -12 else 'medio' if db > -20 else 'suave' if db > -30 else 'casi no suena'
         info['pistas'][es] = {'db': round(float(db), 1), 'activo': round(activo, 2), 'nivel': nivel}
         log(f'{es}: {nivel} ({db:.1f} dB, suena {activo*100:.0f}% del tiempo)')
