@@ -54,23 +54,58 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .help{margin-top:16px;color:var(--mute);font-size:15px;max-width:900px}
 .help b{color:var(--ink)}
 .legend{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px}
+.conv{margin-bottom:14px}
+.yt{position:relative;width:100%;max-width:640px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;margin:6px 0 10px}
+.yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.steps{margin:0 0 10px;padding-left:20px;color:var(--mute);font-size:15px}
+.steps b{color:var(--ink)}
+.prog{height:12px;border-radius:6px;background:#222a37;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;width:0;background:var(--r);transition:width .2s}
+#recTime{font-variant-numeric:tabular-nums;color:var(--bad);font-weight:700}
+.songs{list-style:none;margin:8px 0 0;padding:0}
+.songs li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.songs li span{flex:1;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v1.6.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v1.7.0</sup></h1>
   <form class="load" id="loadForm">
-    <input type="url" id="url" placeholder="Pega el link de un archivo MIDI (.mid)" aria-label="Link del archivo MIDI">
+    <input type="url" id="url" placeholder="Pega un link de YouTube o de un archivo MIDI (.mid)" aria-label="Link de YouTube o del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
     <label class="btn" for="file" style="color:var(--ink)">Abrir archivo</label>
-    <input type="file" id="file" accept=".mid,.midi,audio/midi" hidden>
+    <input type="file" id="file" accept=".mid,.midi,audio/*,video/*" hidden>
     <button type="button" id="demo">Canción de prueba</button>
   </form>
-  <div id="msg">Carga una canción para empezar. También puedes arrastrar un archivo .mid a la página.</div>
+  <div id="msg">Carga una canción para empezar: un link de YouTube, un archivo MIDI o un audio (mp3). También puedes arrastrar el archivo a la página.</div>
 </header>
 
 <main>
+  <section class="card conv" id="conv" hidden>
+    <h2>Convertir audio en notas</h2>
+    <div class="yt" id="ytBox" hidden></div>
+    <ol class="steps" id="convSteps">
+      <li>Toca <b id="recHint">Grabar</b>. En el computador elige <b>esta pestaña</b> y marca <b>"Compartir audio de la pestaña"</b>.</li>
+      <li>Dale play al video. Puedes grabar la canción completa o solo la parte que quieres aprender.</li>
+      <li>Toca <b>Detener y convertir</b>. La página escucha la grabación y la convierte en notas.</li>
+    </ol>
+    <div class="row">
+      <button id="recTab">⏺ Grabar audio de esta pestaña</button>
+      <button id="recMic">🎤 Grabar con el micrófono</button>
+      <button id="recStop" class="main" disabled>■ Detener y convertir</button>
+      <span id="recTime"></span>
+    </div>
+    <div class="row" style="margin-top:12px;gap:14px">
+      <label>Tipo de audio <select id="convType"><option value="piano">Piano solo</option><option value="mix">Canción con voz e instrumentos</option></select></label>
+      <label><input type="checkbox" id="convMelody"> Solo la melodía (más fácil)</label>
+      <label>Notas: menos <input type="range" id="convDens" min="1" max="5" value="3"> más</label>
+      <button id="reconv" disabled>Aplicar cambios</button>
+      <button id="dlMidi" disabled>Descargar MIDI</button>
+    </div>
+    <div class="prog" id="convProgBox" hidden><i id="convProg"></i></div>
+    <p class="small" id="convMsg" style="margin:8px 0 0"></p>
+  </section>
   <div id="stageWrap">
     <canvas id="stage"></canvas>
     <div id="banner"><b id="bTitle"></b><div id="bText" class="small"></div><div class="row" id="bBtns"></div></div>
@@ -140,13 +175,20 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <div class="row" style="margin-top:10px"><button id="swap">Intercambiar manos</button></div>
       <p class="small" id="info" style="margin:10px 0 0"></p>
     </section>
+
+    <section class="card">
+      <h2>Mis canciones</h2>
+      <button id="saveSong" disabled>Guardar la canción actual</button>
+      <ul class="songs" id="songList"></ul>
+      <p class="small" style="margin:8px 0 0">Se guardan en este navegador, así no tienes que volver a convertirlas.</p>
+    </section>
   </div>
 
   <div class="help">
     <p><b>Cómo se usa.</b> Las notas caen hacia el piano. Antes de que lleguen, un haz de luz baja por su carril y la tecla se va encendiendo de a poco, para que prepares la mano. Cuando la nota toca la línea, esa es la tecla que tienes que tocar.</p>
     <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si tocas una nota equivocada, la pantalla parpadea en rojo, se cuenta un desacierto y tienes que volver a tocar la nota (o el acorde completo). Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
     <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. Si dejas activado "subir la velocidad sola", cada intento que salga bien sube la velocidad un 10% hasta llegar al 100%.</p>
-    <p><b>¿De dónde saco canciones?</b> Busca "<i>nombre de la canción</i> midi piano" y usa el link directo al archivo .mid. Si el sitio no deja cargarlo por link, descarga el archivo y usa "Abrir archivo". Los links de YouTube o Spotify no sirven, porque son audio grabado y no notas. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>
+    <p><b>¿De dónde saco canciones?</b> Pega un link de <b>YouTube</b>: la página muestra el video, graba su audio mientras suena y lo convierte en notas con inteligencia artificial (Basic Pitch, de Spotify, que funciona dentro de tu navegador). Funciona mejor con videos de <b>piano solo</b>, por ejemplo buscando "<i>nombre de la canción</i> piano". Con canciones con voz y batería salen más notas de sobra: usa "Solo la melodía". La conversión automática no es perfecta. Lo más exacto sigue siendo un archivo MIDI: busca "<i>nombre de la canción</i> midi piano" y pega el link del .mid o usa "Abrir archivo". También puedes abrir un audio (mp3) que tengas. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>
   </div>
 </main>
 
@@ -258,6 +300,7 @@ function setSong(s,title){
   $('info').textContent=s.info;
   loopOn=false; A=B=0; hist=[]; streak=0; playing=false; updLoopUI(); renderHist();
   rebuild(); seek(song.first-2); hideBanner(); updPlay();
+  $('saveSong').disabled=false;
   msg(`Lista: ${title}. ${notes.length} notas, ${song.measures.length-1} compases. Dale a Tocar o presiona espacio.`);
 }
 
@@ -652,7 +695,10 @@ function fixUrl(u){
   if(/dropbox\.com/.test(u))return u.replace(/([?&])dl=0/,'$1dl=1');
   m=u.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(m)return`https://drive.google.com/uc?export=download&id=${m[1]}`;
   return u}
+const isMidi=buf=>{const d=new Uint8Array(buf.slice(0,4096));for(let i=0;i+3<d.length;i++)if(d[i]===77&&d[i+1]===84&&d[i+2]===104&&d[i+3]===100)return true;return false};
 async function loadBuffer(buf,title){
+  if(!isMidi(buf)){const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,200))).trim().toLowerCase();
+    if(!head.startsWith('<')){showConv(null,title);return transcribeBuffer(buf,title)}}
   try{setSong(parseMidi(buf),title)}catch(e){
     const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,200))).trim().toLowerCase();
     if(head.startsWith('<'))msg('Ese link abre una página web, no un archivo MIDI. Busca en esa página el botón de descarga del .mid y copia ese link, o descárgalo y usa "Abrir archivo".',1);
@@ -660,17 +706,156 @@ async function loadBuffer(buf,title){
 }
 async function loadUrl(raw){
   const u=raw.trim();if(!u)return;
-  if(/youtube\.com|youtu\.be|spotify\.com|music\.apple|soundcloud/i.test(u)){msg('Los links de YouTube, Spotify o SoundCloud son audio grabado y de ahí no se pueden sacar las notas. Busca "nombre de la canción midi piano" y usa el link del archivo .mid.',1);return}
+  const yid=ytId(u); if(yid){showConv(yid,'Canción de YouTube');return}
+  if(/spotify\.com|music\.apple|soundcloud/i.test(u)){msg('Por ahora solo puedo convertir links de YouTube. Busca la canción en YouTube y pega ese link.',1);return}
   msg('Descargando…');
   try{const r=await fetch(fixUrl(u));if(!r.ok)throw new Error(r.status);const buf=await r.arrayBuffer();
     const name=decodeURIComponent(u.split('/').pop().split('?')[0]).replace(/\.(mid|midi)$/i,'')||'Canción';await loadBuffer(buf,name)}
   catch(e){msg('No pude descargar ese link. Algunos sitios no dejan que otra página baje sus archivos. Descarga el .mid y ábrelo con "Abrir archivo".',1)}
 }
 $('loadForm').onsubmit=e=>{e.preventDefault();loadUrl($('url').value)};
-$('file').onchange=async e=>{const f=e.target.files[0];if(f)await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.(mid|midi)$/i,''));e.target.value=''};
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.[a-z0-9]+$/i,''));e.target.value=''};
 $('demo').onclick=()=>setSong(demoSong(),'Oda a la alegría');
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.(mid|midi)$/i,''))});
+addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.[a-z0-9]+$/i,''))});
+
+/* ---------- YouTube / audio → notas (Basic Pitch) ---------- */
+function ytId(u){const m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);return m?m[1]:null}
+let convTitle='Canción',raw=null,rec=null,recStream=null,recT0=0,recTimer=0,bpModel=null;
+const canTab=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);
+function showConv(id,title){
+  convTitle=title||'Canción';$('conv').hidden=false;
+  $('ytBox').hidden=!id;$('convSteps').hidden=!id;$('recTab').hidden=!id||!canTab;$('recMic').hidden=!id;$('recStop').hidden=!id;
+  if(id){$('ytBox').innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="Video de YouTube"></iframe>`;
+    $('recHint').textContent=canTab?'Grabar audio de esta pestaña':'Grabar con el micrófono';
+    $('convMsg').textContent=canTab?'':'En el celular la grabación se hace con el micrófono: sube el volumen. Si puedes, reproduce el video en otro aparato (computador, TV o parlante) y acerca el celular.';
+    msg('Video listo. Graba su audio para convertirlo en notas.')}
+  $('conv').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function startRec(kind){
+  if(rec)return;
+  try{
+    if(kind==='tab'){
+      recStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:true,selfBrowserSurface:'include',systemAudio:'include'});
+      if(!recStream.getAudioTracks().length){recStream.getTracks().forEach(x=>x.stop());recStream=null;
+        $('convMsg').textContent='No llegó audio. Al elegir qué compartir, escoge esta pestaña y activa "Compartir audio de la pestaña".';return}
+    }else{
+      if(!window.isSecureContext||!navigator.mediaDevices){$('convMsg').textContent='El micrófono solo funciona abriendo la página desde su link https://.';return}
+      recStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    }
+  }catch(e){$('convMsg').textContent='No se pudo empezar a grabar: '+(e.name==='NotAllowedError'?'se canceló o no hay permiso.':e.message);return}
+  const chunks=[];rec=new MediaRecorder(new MediaStream(recStream.getAudioTracks()));
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=async()=>{recStream.getTracks().forEach(x=>x.stop());recStream=null;clearInterval(recTimer);$('recTime').textContent='';
+    const r=rec;rec=null;$('recStop').disabled=true;$('recTab').disabled=$('recMic').disabled=false;
+    const blob=new Blob(chunks,{type:r.mimeType||'audio/webm'});
+    if(blob.size<2000){$('convMsg').textContent='La grabación quedó vacía. Intenta de nuevo y dale play al video.';return}
+    transcribeBuffer(await blob.arrayBuffer(),convTitle)};
+  recStream.getAudioTracks()[0].onended=()=>{if(rec&&rec.state==='recording')rec.stop()};
+  rec.start(1000);recT0=performance.now();
+  recTimer=setInterval(()=>{const s=Math.round((performance.now()-recT0)/1000);$('recTime').textContent=`● ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`},500);
+  $('recStop').disabled=false;$('recTab').disabled=$('recMic').disabled=true;
+  $('convMsg').textContent='Grabando. Dale play al video y, cuando termine la parte que quieres, toca "Detener y convertir".';
+}
+$('recTab').onclick=()=>startRec('tab');
+$('recMic').onclick=()=>startRec('mic');
+$('recStop').onclick=()=>{if(rec&&rec.state==='recording')rec.stop()};
+function loadScript(src){return new Promise((ok,ko)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=()=>ko(new Error('No pude cargar el convertidor.'));document.head.appendChild(x)})}
+function convProgress(p,text){$('convProgBox').hidden=p===null;$('convProg').style.width=Math.round((p||0)*100)+'%';if(text)$('convMsg').textContent=text}
+async function transcribeBuffer(buf,title){
+  playing=false;updPlay();stopAll();
+  try{
+    convProgress(0,'Leyendo el audio…');ensureAudio();
+    const dec=await ctx.decodeAudioData(buf.slice(0));
+    const sr=22050,off=new OfflineAudioContext(1,Math.max(1,Math.ceil(dec.duration*sr)),sr),src=off.createBufferSource();
+    src.buffer=dec;src.connect(off.destination);src.start();
+    let data=(await off.startRendering()).getChannelData(0);
+    let pk=0;for(let i=0;i<data.length;i++)pk=Math.max(pk,Math.abs(data[i]));
+    if(pk<0.003)throw new Error('la grabación está en silencio. Revisa que el video estuviera sonando.');
+    let a=0,b=data.length-1;while(a<b&&Math.abs(data[a])<pk*0.02)a++;while(b>a&&Math.abs(data[b])<pk*0.02)b--;
+    data=data.slice(Math.max(0,a-sr*0.1),Math.min(data.length,b+sr*0.2));
+    for(let i=0;i<data.length;i++)data[i]*=0.9/pk;
+    convProgress(0.02,'Cargando el convertidor (solo la primera vez, unos 2 MB)…');
+    if(!window.BP)await loadScript('vendor/basic-pitch.min.js');
+    if(!bpModel)bpModel=new BP.BasicPitch('vendor/basic-pitch/model.json');
+    const frames=[],onsets=[],contours=[];
+    await bpModel.evaluateModel(data,(f,o,c)=>{for(const x of f)frames.push(x);for(const x of o)onsets.push(x);for(const x of c)contours.push(x)},
+      p=>convProgress(0.05+p*0.93,`Convirtiendo en notas… ${Math.round(p*100)}% (${Math.round(data.length/sr)} s de audio)`));
+    raw={frames,onsets,contours,title};
+    $('reconv').disabled=false;$('dlMidi').disabled=false;
+    buildFromRaw();
+  }catch(e){convProgress(null);$('convMsg').textContent='No pude convertir el audio: '+(e.message||e);msg('No pude convertir el audio.',1)}
+}
+function estimateBeat(ns){
+  const fps=100,len=Math.ceil((ns.length?ns[ns.length-1].time:1)*fps)+2,env=new Float32Array(len);
+  for(const n of ns)env[Math.round(n.time*fps)]+=0.5+n.vel;
+  let best=0.6,bs=-1;
+  for(let lag=33;lag<=100;lag++){let s=0;for(let i=0;i+lag+1<len;i++)if(env[i])s+=env[i]*(env[i+lag]+0.5*env[i+lag-1]+0.5*env[i+lag+1]);
+    const bpm=60*fps/lag;s*=Math.exp(-0.5*(Math.log2(bpm/105)/0.6)**2);if(s>bs){bs=s;best=lag/fps}}
+  let ph=0,ps=-1e9;for(let k=0;k<20;k++){const o=best*k/20;let s=0;for(const n of ns)s+=Math.cos(2*Math.PI*(n.time-o)/best)*(0.5+n.vel);if(s>ps){ps=s;ph=o}}
+  return{beat:best,phase:ph};
+}
+function buildFromRaw(){
+  if(!raw||!raw.frames)return;
+  const mix=$('convType').value==='mix',dens=+$('convDens').value-1;
+  const onT=(mix?[0.8,0.7,0.6,0.5,0.45]:[0.7,0.6,0.5,0.4,0.3])[dens],frT=mix?0.4:0.3,minLen=mix?14:11,minAmp=(mix?[0.45,0.38,0.32,0.27,0.22]:[0.35,0.28,0.22,0.17,0.12])[dens];
+  const cp=m=>m.map(r=>r.slice());
+  const ev=BP.noteFramesToTime(BP.addPitchBendsToNoteEvents(raw.contours,BP.outputToNotesPoly(cp(raw.frames),cp(raw.onsets),onT,frT,minLen,true,null,null,true)));
+  let ns=ev.map(n=>({midi:n.pitchMidi,time:n.startTimeSeconds,dur:n.durationSeconds,vel:Math.min(1,n.amplitude)}))
+    .filter(n=>n.midi>=21&&n.midi<=108&&n.vel>=minAmp&&n.dur>=0.06).sort((a,b)=>a.time-b.time||b.midi-a.midi);
+  // quitar armónicos fantasma: nota aguda que empieza junto a una más grave y fuerte a 1 o 2 octavas (o 12ª/17ª)
+  const ghostR=mix?0.75:0.55;
+  ns=ns.filter(n=>!ns.some(b=>b!==n&&[12,19,24,28].includes(n.midi-b.midi)&&Math.abs(b.time-n.time)<0.08&&n.vel<b.vel*ghostR));
+  if($('convMelody').checked){
+    const out=[];for(const n of ns){if(n.midi<55)continue;const l=out[out.length-1];
+      if(l&&n.time-l.time<0.07){if(n.midi>l.midi)out[out.length-1]=n;continue}
+      if(l&&l.time+l.dur>n.time+0.05&&l.midi>n.midi+2&&n.time-l.time<0.25)continue;
+      out.push(n)}
+    for(let i=0;i<out.length-1;i++)out[i].dur=Math.max(0.08,Math.min(out[i].dur,out[i+1].time-out[i].time-0.02));
+    ns=out;ns.forEach(n=>n.hand='R');
+  }else ns.forEach(n=>n.hand=n.midi>=60?'R':'L');
+  if(!ns.length){convProgress(null);$('convMsg').textContent='No encontré notas claras. Prueba con "Notas: más" o con un video de piano solo.';return}
+  const{beat,phase}=estimateBeat(ns);let start=phase;while(start>ns[0].time)start-=beat;
+  ns.forEach(n=>n.time=Math.max(0,n.time-start));
+  const end=Math.max(...ns.map(n=>n.time+n.dur)),measures=[];for(let x=0;x<=end+beat*4;x+=beat*4)measures.push(x);
+  raw.bpm=Math.round(60/beat);
+  setSong({notes:ns,measures,info:`Convertida desde audio. Tempo aproximado: ${raw.bpm} pulsos por minuto. La conversión automática puede tener errores: si sobran notas, prueba "Notas: menos" o "Solo la melodía".`},raw.title);
+  convProgress(null);$('convMsg').textContent=`Listo: ${ns.length} notas. Si quieres más o menos notas, cambia las opciones y toca "Aplicar cambios".`;
+}
+$('reconv').onclick=()=>buildFromRaw();
+/* Escribir archivo MIDI */
+function writeMidi(ns,bpm){
+  const ppq=480,tps=ppq*bpm/60,vlq=n=>{const b=[n&127];while(n>>=7)b.unshift((n&127)|128);return b};
+  const trk=evs=>{const d=[];let last=0;for(const e of evs){d.push(...vlq(e.tick-last),...e.bytes);last=e.tick}d.push(0,0xFF,0x2F,0);
+    return[0x4D,0x54,0x72,0x6B,(d.length>>>24)&255,(d.length>>16)&255,(d.length>>8)&255,d.length&255,...d]};
+  const us=Math.round(60e6/bpm),name=s=>[...new TextEncoder().encode(s)];
+  const tracks=[trk([{tick:0,bytes:[0xFF,0x51,3,us>>16,(us>>8)&255,us&255]},{tick:0,bytes:[0xFF,0x58,4,4,2,24,8]}])];
+  for(const[h,label,ch]of[['R','Mano derecha',0],['L','Mano izquierda',1]]){const nm=name(label);
+    const evs=[{tick:0,o:-1,bytes:[0xFF,0x03,nm.length,...nm]}];
+    for(const n of ns)if(n.hand===h){const a=Math.round(n.time*tps),b=Math.max(a+1,Math.round((n.time+n.dur)*tps));
+      evs.push({tick:a,o:1,bytes:[0x90|ch,n.midi,Math.max(1,Math.round(n.vel*127))]},{tick:b,o:0,bytes:[0x80|ch,n.midi,0]})}
+    evs.sort((x,y)=>x.tick-y.tick||x.o-y.o);tracks.push(trk(evs))}
+  return new Uint8Array([0x4D,0x54,0x68,0x64,0,0,0,6,0,1,0,tracks.length,ppq>>8,ppq&255,...tracks.flat()]);
+}
+function download(bytes,fname){const u=URL.createObjectURL(new Blob([bytes],{type:'audio/midi'}));const a=document.createElement('a');a.href=u;a.download=fname;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+$('dlMidi').onclick=()=>{if(!song)return;download(writeMidi(notes,(raw&&raw.bpm)||120),(song.title||'cancion').replace(/[\\/:*?"<>|]/g,'')+'.mid')};
+/* Mis canciones (guardadas en este navegador) */
+const LS='pianoDeLuz.canciones';
+const getSongs=()=>{try{return JSON.parse(localStorage.getItem(LS))||[]}catch(e){return[]}};
+function renderSongs(){const l=getSongs(),ul=$('songList');ul.innerHTML='';
+  if(!l.length){ul.innerHTML='<li><span class="small">Todavía no guardas canciones.</span></li>';return}
+  l.forEach((x,i)=>{const li=document.createElement('li'),sp=document.createElement('span');sp.textContent=x.title;
+    const o=document.createElement('button');o.textContent='Abrir';o.onclick=()=>{raw=x.bpm?{bpm:x.bpm}:null;
+      setSong({notes:x.n.map(([m,t,d,v,h])=>({midi:m,time:t,dur:d,vel:v,hand:h?'R':'L'})),measures:x.m,info:x.info||''},x.title);$('dlMidi').disabled=false};
+    const d=document.createElement('button');d.textContent='Borrar';d.onclick=()=>{const a=getSongs();a.splice(i,1);try{localStorage.setItem(LS,JSON.stringify(a))}catch(e){}renderSongs()};
+    li.append(sp,o,d);ul.appendChild(li)})}
+$('saveSong').onclick=()=>{if(!song)return;const r=v=>Math.round(v*1000)/1000;
+  const a=getSongs().filter(x=>x.title!==song.title);
+  a.unshift({title:song.title,bpm:(raw&&raw.bpm)||null,info:$('info').textContent,m:song.measures.map(r),n:notes.map(n=>[n.midi,r(n.time),r(n.dur),Math.round(n.vel*100)/100,n.hand==='R'?1:0])});
+  try{localStorage.setItem(LS,JSON.stringify(a));msg(`Guardada en Mis canciones: ${song.title}.`)}catch(e){msg('No pude guardarla: el navegador no tiene espacio o no permite guardar.',1)}
+  renderSongs()};
+renderSongs();
+window.__pdl={get notes(){return notes}};
 
 renderHist();
 const qs=new URLSearchParams(location.search).get('cancion')||new URLSearchParams(location.search).get('song');
