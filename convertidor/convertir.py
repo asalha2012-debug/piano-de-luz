@@ -26,8 +26,8 @@ def slug(s):
 
 # ---------- piano (ByteDance) ----------
 def piano_notes(path):
-    from piano_transcription_inference import PianoTranscription, load_audio
-    audio, _ = load_audio(path, sr=SR_PIANO, mono=True)
+    from piano_transcription_inference import PianoTranscription
+    audio, _ = librosa.load(path, sr=SR_PIANO, mono=True)
     tmp = '/tmp/piano_raw.mid'
     PianoTranscription(device='cpu', checkpoint_path=None).transcribe(audio, tmp)
     pm = pretty_midi.PrettyMIDI(tmp)
@@ -139,7 +139,7 @@ def beat_grid(path):
     y, sr = librosa.load(path, sr=22050, mono=True)
     tempo, beats = librosa.beat.beat_track(y=y, sr=sr, units='time')
     tempo = float(np.atleast_1d(tempo)[0]) or 120.0
-    while tempo < 60: tempo *= 2
+    while tempo < 80: tempo *= 2
     while tempo > 170: tempo /= 2
     first = float(beats[0]) if len(beats) else 0.0
     return tempo, first
@@ -161,6 +161,23 @@ def write_midi(fname, hands, tempo, first_beat):
     pm.instruments = [i for i in (R, L) if i.notes] or [R]
     pm.write(fname)
     return sum(len(i.notes) for i in pm.instruments)
+
+
+def skyline(notes):
+    """Melodía = la nota más aguda de cada momento (sin solaparse)."""
+    notes = sorted(notes)
+    out, i = [], 0
+    while i < len(notes):
+        j = i
+        while j + 1 < len(notes) and notes[j + 1][0] - notes[i][0] < 0.05:
+            j += 1
+        top = max(notes[i:j + 1], key=lambda n: n[2])
+        if top[2] >= 55:
+            if out and out[-1][1] > top[0]:
+                out[-1] = (out[-1][0], top[0] - 0.01, out[-1][2], out[-1][3])
+            out.append(top)
+        i = j + 1
+    return [n for n in out if n[1] - n[0] > 0.05]
 
 
 def thin(notes, maxn=3):
@@ -195,14 +212,18 @@ def main():
         mel = to_range(mono_notes(st['vocals'], librosa.note_to_hz('C2'), librosa.note_to_hz('C6')), 64, 74)
         log('Sacando el bajo…')
         bass = to_range(mono_notes(st['bass'], librosa.note_to_hz('E1'), librosa.note_to_hz('G3'), min_len=0.12), 40, 50)
-        if not mel:
-            log('No encontré voz: uso la línea más aguda de los instrumentos como melodía.')
+        log('Transcribiendo el acompañamiento (piano, guitarra y otros)…')
+        acc_path = mix([st['piano'], st['guitar'], st['other']], '/tmp/acomp.wav')
+        acc_all = piano_notes(acc_path)
+        if len(mel) < 8:
+            log('No encontré voz clara: uso la línea más aguda de los instrumentos como melodía.')
+            mel = to_range(skyline(acc_all), 64, 76)
+            ids = {(round(n[0], 3), n[2]) for n in mel}
+            acc_all = [n for n in acc_all if (round(n[0], 3), n[2]) not in ids]
         f1 = f'{base}-facil.mid'
         n1 = write_midi(os.path.join(OUT, f1), [(n, 'R') for n in mel] + [(n, 'L') for n in bass], tempo, first)
         nuevos.append({'titulo': nombre, 'archivo': f1, 'version': 'Fácil: melodía y bajo', 'notas': n1})
-        log('Transcribiendo el acompañamiento (piano, guitarra y otros)…')
-        acc_path = mix([st['piano'], st['guitar'], st['other']], '/tmp/acomp.wav')
-        acc = [n for n in thin(piano_notes(acc_path)) if 48 <= n[2] <= 76]
+        acc = [n for n in thin(acc_all) if 48 <= n[2] <= 76]
         f2 = f'{base}-completa.mid'
         hands = [(n, 'R') for n in mel] + [(n, 'L') for n in bass] + [(n, 'R' if n[2] >= 60 else 'L') for n in acc]
         n2 = write_midi(os.path.join(OUT, f2), hands, tempo, first)
