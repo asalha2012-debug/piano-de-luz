@@ -62,9 +62,9 @@ jobs:
             *dropbox.com*)
               URL="${LINK/dl=0/dl=1}"
               case "$URL" in *dl=1*) ;; *\?*) URL="$URL&dl=1" ;; *) URL="$URL?dl=1" ;; esac
-              curl -fsSL "$URL" -o /tmp/in/audio ;;
+              curl -fsSL -A "piano-de-luz-convertidor/1.0" "$URL" -o /tmp/in/audio ;;
             *)
-              curl -fsSL "$LINK" -o /tmp/in/audio ;;
+              curl -fsSL -A "piano-de-luz-convertidor/1.0" "$LINK" -o /tmp/in/audio ;;
           esac
           if ! ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/in/audio; then
             echo "::error::El link no entregó un archivo de audio. Revisa que esté compartido como 'cualquiera con el enlace'."
@@ -86,6 +86,22 @@ jobs:
         run: |
           git config user.name "piano-de-luz-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add canciones
-          git commit -m "Canción convertida: $NOMBRE"
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python - <<'PY'
+          import json, shutil
+          nuevas = json.load(open('/tmp/resultado.json'))
+          idx = json.load(open('canciones/index.json'))
+          arch = {x['archivo'] for x in nuevas}
+          for x in nuevas:
+              shutil.copy('/tmp/salida/' + x['archivo'], 'canciones/' + x['archivo'])
+          json.dump(nuevas + [x for x in idx if x['archivo'] not in arch], open('canciones/index.json', 'w'), ensure_ascii=False, indent=1)
+          PY
+            git add canciones
+            git commit -q -m "Canción convertida: $NOMBRE" || exit 0
+            if git push -q origin HEAD:main; then echo "Guardada."; exit 0; fi
+            sleep $((i*5))
+          done
+          echo "::error::No pude guardar la canción en el repositorio."
+          exit 1

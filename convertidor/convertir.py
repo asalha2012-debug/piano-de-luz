@@ -128,7 +128,7 @@ def split_hands(notes):
         if len(grp) > 1 and ps[-1] - ps[0] >= 12:
             gaps = [ps[k + 1] - ps[k] for k in range(len(ps) - 1)]
             k = int(np.argmax(gaps))
-            cut = ps[k] + 1 if gaps[k] >= 5 else 60
+            cut = min(64, max(52, ps[k] + 1)) if gaps[k] >= 5 else 60
         for n in grp:
             out.append((n, 'R' if n[2] >= cut else 'L'))
         i = j + 1
@@ -228,6 +228,11 @@ def main():
         hands = [(n, 'R') for n in mel] + [(n, 'L') for n in bass] + [(n, 'R' if n[2] >= 60 else 'L') for n in acc]
         n2 = write_midi(os.path.join(OUT, f2), hands, tempo, first)
         nuevos.append({'titulo': nombre, 'archivo': f2, 'version': 'Completa: melodía, acompañamiento y bajo', 'notas': n2})
+    # copia para el paso de guardado del workflow
+    os.makedirs('/tmp/salida', exist_ok=True)
+    import shutil
+    for x in nuevos:
+        shutil.copy(os.path.join(OUT, x['archivo']), '/tmp/salida/' + x['archivo'])
     idx_path = os.path.join(OUT, 'index.json')
     try:
         idx = json.load(open(idx_path))
@@ -241,6 +246,7 @@ def main():
         x['tempo'] = round(tempo)
     idx = nuevos + idx
     json.dump(idx, open(idx_path, 'w'), ensure_ascii=False, indent=1)
+    json.dump(nuevos, open('/tmp/resultado.json', 'w'), ensure_ascii=False)
     for x in nuevos:
         log(f"Listo: {x['archivo']} ({x['notas']} notas)")
 
