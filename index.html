@@ -15,7 +15,7 @@ h1{font-size:30px;line-height:1.05;margin:0 12px 0 0;font-weight:800;letter-spac
 h1 span{color:var(--r)}
 h1 sup{font-size:13px;font-weight:600;color:var(--mute);margin-left:6px;vertical-align:top;position:relative;top:2px;letter-spacing:0}
 .load{display:flex;flex:1 1 420px;gap:8px;flex-wrap:wrap}
-input[type=url]{flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+input[type=url],input[type=search]{flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
 button,.btn,select{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:hover,.btn:hover{border-color:#3a4456}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -73,12 +73,13 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .songs h3{font-size:14px;color:var(--mute);margin:12px 0 2px;font-weight:600}
 .songs li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .songs li span{flex:1;overflow-wrap:anywhere}
+.fuentes a{color:var(--r);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v2.1.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v2.2.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega un link de YouTube o de un archivo MIDI (.mid)" aria-label="Link de YouTube o del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
@@ -208,6 +209,25 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <button id="saveSong" disabled>Guardar la canción actual</button>
       <ul class="songs" id="songList"></ul>
       <p class="small" style="margin:8px 0 0">Se guardan en este navegador, así no tienes que volver a convertirlas.</p>
+    </section>
+
+    <section class="card" id="fuentes">
+      <h2>Dónde conseguir MIDIs</h2>
+      <form class="row" id="midiSearch" style="gap:8px;flex-wrap:wrap">
+        <input type="search" id="msq" placeholder="Canción o banda, ej: Let it be" aria-label="Canción a buscar" style="flex:1 1 200px">
+        <button type="submit" class="main">Buscar en MuseScore</button>
+        <button type="button" id="msqBit">Buscar en BitMidi</button>
+      </form>
+      <ul class="songs fuentes">
+        <li><span><a href="https://musescore.com/sheetmusic" target="_blank" rel="noopener">MuseScore</a> · <b>rock y pop clásicos</b> arreglados para piano. Agrega "piano" o "easy piano" a la búsqueda. Necesitas una cuenta gratis; algunas descargas son de pago.</span></li>
+        <li><span><a href="https://freemidi.org" target="_blank" rel="noopener">FreeMidi</a> · <b>rock y pop</b> por banda (Beatles, Queen, Elton John…). Tiene publicidad: usa el link de descarga del MIDI, no los botones grandes.</span></li>
+        <li><span><a href="https://bitmidi.com" target="_blank" rel="noopener">BitMidi</a> · <b>rock, pop</b> y mucho más, descarga directa. La calidad varía.</span></li>
+        <li><span><a href="https://www.midiworld.com" target="_blank" rel="noopener">MIDI World</a> · colección antigua de <b>pop y rock</b>, sin registro.</span></li>
+        <li><span><a href="http://www.piano-midi.de" target="_blank" rel="noopener">Classical Piano Midi</a> · <b>clásica</b> para piano, muy bien hecha, con las dos manos separadas.</span></li>
+        <li><span><a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia</a> · <b>clásica</b> de dominio público, sin publicidad.</span></li>
+      </ul>
+      <p class="small" style="margin:8px 0 0">Los MIDIs de rock y pop traen todos los instrumentos. Al abrirlos, la página deja la batería fuera y reparte el resto entre las dos manos. Si suena muy recargado, busca una versión "piano".</p>
+      <p class="small" style="margin:6px 0 0">Para descargar seguro: baja solo archivos .mid o .midi (pesan poco). Si se descarga un .exe, .dmg, .zip o .pkg, bórralo sin abrirlo. No aceptes notificaciones ni instales nada. Luego ábrelo con <b>Abrir archivo</b>.</p>
     </section>
   </div>
 
@@ -420,7 +440,7 @@ function completeChord(c){prevChord=new Set(c.notes.map(n=>n.midi));
 }
 const KEYS={z:0,s:1,x:2,d:3,c:4,v:5,g:6,b:7,h:8,n:9,j:10,m:11,',':12,q:12,2:13,w:14,3:15,e:16,r:17,5:18,t:19,6:20,y:21,7:22,u:23,i:24,9:25,o:26,0:27,p:28};
 addEventListener('keydown',e=>{
-  if(e.target.matches('input[type=url],input[type=number]'))return;
+  if(e.target.matches('input[type=url],input[type=search],input[type=number]'))return;
   if(e.code==='Space'){e.preventDefault();togglePlay();return}
   if(e.key==='ArrowUp'){e.preventDefault();kbOct=Math.min(3,kbOct+1);msg(`Teclado del computador: fila Z empieza en ${nname(48+kbOct*12)}`);return}
   if(e.key==='ArrowDown'){e.preventDefault();kbOct=Math.max(-3,kbOct-1);msg(`Teclado del computador: fila Z empieza en ${nname(48+kbOct*12)}`);return}
@@ -1014,6 +1034,8 @@ async function convertStems(){
 $('sepBtn').onclick=separateClip;
 $('stemConv').onclick=convertStems;
 $('convAll').onclick=()=>{if(clipBytes)transcribeBuffer(clipBytes.slice(0),clipTitle)};
+$('midiSearch').onsubmit=e=>{e.preventDefault();const q=$('msq').value.trim();window.open('https://musescore.com/sheetmusic?text='+encodeURIComponent(q?q+' piano':'piano'),'_blank','noopener')};
+$('msqBit').onclick=()=>{const q=$('msq').value.trim();window.open(q?'https://bitmidi.com/search?q='+encodeURIComponent(q):'https://bitmidi.com','_blank','noopener')};
 window.__pdlTest={prepareClip,renderStems,convertStems,setStems:s=>{stemRes=s}};
 window.__pdl={get notes(){return notes}};
 
