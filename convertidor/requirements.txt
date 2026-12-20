@@ -1,0 +1,10 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1
+torchaudio==2.5.1
+numpy==1.26.4
+librosa==0.10.2.post1
+soundfile==0.12.1
+pretty_midi==0.2.10
+demucs==4.0.1
+piano_transcription_inference==0.0.6
+gdown==5.2.0

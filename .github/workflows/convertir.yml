@@ -1,0 +1,91 @@
+name: Convertir canción
+
+on:
+  workflow_dispatch:
+    inputs:
+      link:
+        description: 'Link al audio (Google Drive o Dropbox compartido "cualquiera con el enlace", o enlace directo a mp3/wav/m4a/webm)'
+        required: true
+      nombre:
+        description: 'Nombre de la canción'
+        required: true
+      tipo:
+        description: 'Tipo de audio'
+        type: choice
+        options:
+          - Piano solo
+          - Canción con voz e instrumentos
+        default: Piano solo
+
+permissions:
+  contents: write
+
+concurrency:
+  group: convertir
+  cancel-in-progress: false
+
+jobs:
+  convertir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: convertidor/requirements.txt
+
+      - name: Instalar programas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -r convertidor/requirements.txt
+
+      - name: Recordar modelos ya descargados
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/piano_transcription_inference_data
+            ~/.cache/torch
+          key: modelos-v1
+
+      - name: Descargar el audio
+        env:
+          LINK: ${{ inputs.link }}
+        run: |
+          set -e
+          mkdir -p /tmp/in
+          case "$LINK" in
+            *drive.google.com*|*docs.google.com*)
+              gdown --fuzzy "$LINK" -O /tmp/in/audio ;;
+            *dropbox.com*)
+              URL="${LINK/dl=0/dl=1}"
+              case "$URL" in *dl=1*) ;; *\?*) URL="$URL&dl=1" ;; *) URL="$URL?dl=1" ;; esac
+              curl -fsSL "$URL" -o /tmp/in/audio ;;
+            *)
+              curl -fsSL "$LINK" -o /tmp/in/audio ;;
+          esac
+          if ! ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/in/audio; then
+            echo "::error::El link no entregó un archivo de audio. Revisa que esté compartido como 'cualquiera con el enlace'."
+            exit 1
+          fi
+          ffmpeg -v error -y -i /tmp/in/audio -ac 2 -ar 44100 /tmp/in/audio.wav
+
+      - name: Convertir a MIDI
+        env:
+          NOMBRE: ${{ inputs.nombre }}
+          TIPO: ${{ inputs.tipo }}
+        run: |
+          if [ "$TIPO" = "Piano solo" ]; then T=piano; else T=cancion; fi
+          python convertidor/convertir.py /tmp/in/audio.wav "$T" "$NOMBRE"
+
+      - name: Guardar en la página
+        env:
+          NOMBRE: ${{ inputs.nombre }}
+        run: |
+          git config user.name "piano-de-luz-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add canciones
+          git commit -m "Canción convertida: $NOMBRE"
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

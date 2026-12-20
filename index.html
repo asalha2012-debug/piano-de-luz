@@ -62,7 +62,11 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .prog{height:12px;border-radius:6px;background:#222a37;overflow:hidden;margin-top:10px}
 .prog i{display:block;height:100%;width:0;background:var(--r);transition:width .2s}
 #recTime{font-variant-numeric:tabular-nums;color:var(--bad);font-weight:700}
+.hq{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.hq summary{cursor:pointer;min-height:32px}
+.hq a{color:var(--r)}
 .songs{list-style:none;margin:8px 0 0;padding:0}
+.songs h3{font-size:14px;color:var(--mute);margin:12px 0 2px;font-weight:600}
 .songs li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .songs li span{flex:1;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -70,7 +74,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v1.8.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v1.9.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega un link de YouTube o de un archivo MIDI (.mid)" aria-label="Link de YouTube o del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
@@ -94,6 +98,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <button id="recTab">⏺ Grabar audio de esta pestaña</button>
       <button id="recMic">🎤 Grabar con el micrófono</button>
       <button id="recStop" class="main" disabled>■ Detener y convertir</button>
+      <button id="dlRec" disabled>Descargar grabación</button>
       <span id="recTime"></span>
     </div>
     <div class="row" style="margin-top:12px;gap:14px">
@@ -105,6 +110,16 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
     </div>
     <div class="prog" id="convProgBox" hidden><i id="convProg"></i></div>
     <p class="small" id="convMsg" style="margin:8px 0 0"></p>
+    <details class="hq" open>
+      <summary><b>Conversión de alta calidad</b> (recomendada, tarda de 5 a 15 minutos)</summary>
+      <ol class="steps" style="margin-top:8px">
+        <li>Graba el video con el botón de arriba y toca <b>Descargar grabación</b>. También sirve un mp3 que ya tengas.</li>
+        <li>Sube el archivo a <b>Google Drive</b> o <b>Dropbox</b> y compártelo como <b>"Cualquier persona con el enlace"</b>. Copia ese link.</li>
+        <li>Abre <a href="https://github.com/asalha2012-debug/piano-de-luz/actions/workflows/convertir.yml" target="_blank" rel="noopener">Convertir canción en GitHub</a>, toca <b>Run workflow</b>, pega el link, escribe el nombre, elige el tipo de audio y vuelve a tocar <b>Run workflow</b>.</li>
+        <li>Cuando termine (el círculo se pone verde), recarga esta página: la canción aparece en <b>Mis canciones</b>.</li>
+      </ol>
+      <p class="small" style="margin:0">Usa modelos especializados: uno de piano (ByteDance) y, para canciones con voz, primero separa la voz, el bajo y los instrumentos (Demucs). Las canciones con voz salen en dos versiones: <b>fácil</b> (melodía y bajo) y <b>completa</b>.</p>
+    </details>
   </section>
   <div id="stageWrap">
     <canvas id="stage"></canvas>
@@ -731,7 +746,7 @@ addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.file
 
 /* ---------- YouTube / audio → notas (Basic Pitch) ---------- */
 function ytId(u){const m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);return m?m[1]:null}
-let convTitle='Canción',raw=null,rec=null,recStream=null,recT0=0,recTimer=0,bpModel=null;
+let lastRec=null,convTitle='Canción',raw=null,rec=null,recStream=null,recT0=0,recTimer=0,bpModel=null;
 const canTab=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);
 function showConv(id,title){
   convTitle=title||'Canción';$('conv').hidden=false;
@@ -758,7 +773,7 @@ async function startRec(kind){
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   rec.onstop=async()=>{recStream.getTracks().forEach(x=>x.stop());recStream=null;clearInterval(recTimer);$('recTime').textContent='';
     const r=rec;rec=null;$('recStop').disabled=true;$('recTab').disabled=$('recMic').disabled=false;
-    const blob=new Blob(chunks,{type:r.mimeType||'audio/webm'});
+    const blob=new Blob(chunks,{type:r.mimeType||'audio/webm'});lastRec=blob;$('dlRec').disabled=false;
     if(blob.size<2000){$('convMsg').textContent='La grabación quedó vacía. Intenta de nuevo y dale play al video.';return}
     transcribeBuffer(await blob.arrayBuffer(),convTitle)};
   recStream.getAudioTracks()[0].onended=()=>{if(rec&&rec.state==='recording')rec.stop()};
@@ -769,6 +784,8 @@ async function startRec(kind){
 }
 $('recTab').onclick=()=>startRec('tab');
 $('recMic').onclick=()=>startRec('mic');
+$('dlRec').onclick=()=>{if(!lastRec)return;const ext=/mp4/.test(lastRec.type)?'m4a':/ogg/.test(lastRec.type)?'ogg':'webm';
+  const u=URL.createObjectURL(lastRec),a=document.createElement('a');a.href=u;a.download=(convTitle||'grabacion').replace(/[\\/:*?"<>|]/g,'')+'.'+ext;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
 $('recStop').onclick=()=>{if(rec&&rec.state==='recording')rec.stop()};
 function loadScript(src){return new Promise((ok,ko)=>{const x=document.createElement('script');x.src=src;x.onload=ok;x.onerror=()=>ko(new Error('No pude cargar el convertidor.'));document.head.appendChild(x)})}
 function convProgress(p,text){$('convProgBox').hidden=p===null;$('convProg').style.width=Math.round((p||0)*100)+'%';if(text)$('convMsg').textContent=text}
@@ -852,8 +869,16 @@ $('dlMidi').onclick=()=>{if(!song)return;download(writeMidi(notes,(raw&&raw.bpm)
 /* Mis canciones (guardadas en este navegador) */
 const LS='pianoDeLuz.canciones';
 const getSongs=()=>{try{return JSON.parse(localStorage.getItem(LS))||[]}catch(e){return[]}};
+let repoSongs=[];
+fetch('canciones/index.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(a=>{repoSongs=Array.isArray(a)?a:[];renderSongs()}).catch(()=>{});
 function renderSongs(){const l=getSongs(),ul=$('songList');ul.innerHTML='';
-  if(!l.length){ul.innerHTML='<li><span class="small">Todavía no guardas canciones.</span></li>';return}
+  if(repoSongs.length){const h=document.createElement('h3');h.textContent='Convertidas en alta calidad';ul.appendChild(h);
+    repoSongs.forEach(x=>{const li=document.createElement('li'),sp=document.createElement('span');sp.textContent=`${x.titulo} · ${x.version}`;
+      const o=document.createElement('button');o.textContent='Abrir';o.onclick=async()=>{try{const r=await fetch('canciones/'+encodeURIComponent(x.archivo));if(!r.ok)throw 0;
+        raw=x.tempo?{bpm:x.tempo}:null;await loadBuffer(await r.arrayBuffer(),`${x.titulo} (${x.version.split(':')[0].toLowerCase()})`)}catch(e){msg('No pude abrir esa canción.',1)}};
+      li.append(sp,o);ul.appendChild(li)});
+    const h2=document.createElement('h3');h2.textContent='Guardadas en este navegador';ul.appendChild(h2)}
+  if(!l.length){const li=document.createElement('li');li.innerHTML='<span class="small">Todavía no guardas canciones.</span>';ul.appendChild(li);return}
   l.forEach((x,i)=>{const li=document.createElement('li'),sp=document.createElement('span');sp.textContent=x.title;
     const o=document.createElement('button');o.textContent='Abrir';o.onclick=()=>{raw=x.bpm?{bpm:x.bpm}:null;
       setSong({notes:x.n.map(([m,t,d,v,h])=>({midi:m,time:t,dur:d,vel:v,hand:h?'R':'L'})),measures:x.m,info:x.info||''},x.title);$('dlMidi').disabled=false};
