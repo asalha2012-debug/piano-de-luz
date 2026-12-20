@@ -1,0 +1,95 @@
+name: Convertir instrumentos elegidos
+
+on:
+  issues:
+    types: [edited]
+
+permissions:
+  contents: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: convertir
+  cancel-in-progress: false
+
+jobs:
+  convertir:
+    # Solo cuando la dueña o el dueño del repositorio marca "Convertir ahora" en un aviso de separación
+    if: >-
+      github.event.sender.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'separacion') &&
+      contains(github.event.issue.body, '- [x] **Convertir ahora**')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ github.event.issue.number }}
+      BODY: ${{ github.event.issue.body }}
+      URL_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Leer lo elegido
+        id: eleccion
+        run: |
+          python convertidor/aviso.py leer >> "$GITHUB_OUTPUT"
+          python convertidor/aviso.py reiniciar > /tmp/cuerpo.md
+          gh issue edit "$ISSUE" --body-file /tmp/cuerpo.md
+          python convertidor/aviso.py leer
+
+      - name: Avisar que empezó
+        env:
+          NOMBRES: ${{ steps.eleccion.outputs.nombres }}
+        run: |
+          gh issue comment "$ISSUE" --body "⏳ Convirtiendo **$NOMBRES**… Te aviso aquí cuando termine."
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: convertidor/requirements.txt
+
+      - name: Instalar programas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -r convertidor/requirements.txt
+
+      - name: Recordar modelos ya descargados
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/piano_transcription_inference_data
+            ~/.cache/torch
+          key: modelos-v1
+
+      - name: Traer las pistas separadas
+        uses: actions/download-artifact@v4
+        with:
+          name: pistas
+          path: /tmp/pistas
+          run-id: ${{ steps.eleccion.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Convertir a MIDI
+        env:
+          ELEGIDOS: ${{ steps.eleccion.outputs.elegidos }}
+        run: |
+          if [ -z "$ELEGIDOS" ]; then echo "::error::No marcaste ningún instrumento."; exit 1; fi
+          python convertidor/convertir.py instrumentos /tmp/pistas "" "$ELEGIDOS"
+
+      - name: Guardar en la página
+        run: |
+          bash convertidor/guardar.sh "Instrumentos convertidos (aviso #$ISSUE)"
+
+      - name: Contar el resultado
+        if: always()
+        env:
+          RESULTADO: ${{ job.status }}
+          NOMBRES: ${{ steps.eleccion.outputs.nombres }}
+        run: |
+          if [ "$RESULTADO" = "success" ]; then
+            gh issue comment "$ISSUE" --body "✅ Listo: convertí **$NOMBRES**. Recarga [Piano de luz](https://asalha2012-debug.github.io/piano-de-luz/) y búscala en **Mis canciones**. Si quieres otra combinación, cambia las casillas y vuelve a marcar **Convertir ahora**."
+          else
+            gh issue comment "$ISSUE" --body "❌ No pude convertir. Si no marcaste ningún instrumento, marca al menos uno y vuelve a marcar **Convertir ahora**. Detalles: $URL_RUN"
+          fi

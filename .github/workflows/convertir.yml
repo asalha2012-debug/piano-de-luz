@@ -14,11 +14,12 @@ on:
         type: choice
         options:
           - Piano solo
-          - Canción con voz e instrumentos
+          - 'Canción: separar y elegir instrumentos'
         default: Piano solo
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: convertir
@@ -72,36 +73,44 @@ jobs:
           fi
           ffmpeg -v error -y -i /tmp/in/audio -ac 2 -ar 44100 /tmp/in/audio.wav
 
-      - name: Convertir a MIDI
+      # ----- Piano solo: convertir y guardar -----
+      - name: Convertir piano a MIDI
+        if: inputs.tipo == 'Piano solo'
         env:
           NOMBRE: ${{ inputs.nombre }}
-          TIPO: ${{ inputs.tipo }}
         run: |
-          if [ "$TIPO" = "Piano solo" ]; then T=piano; else T=cancion; fi
-          python convertidor/convertir.py /tmp/in/audio.wav "$T" "$NOMBRE"
+          python convertidor/convertir.py piano /tmp/in/audio.wav "$NOMBRE"
 
       - name: Guardar en la página
+        if: inputs.tipo == 'Piano solo'
         env:
           NOMBRE: ${{ inputs.nombre }}
         run: |
-          git config user.name "piano-de-luz-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for i in 1 2 3 4 5; do
-            git fetch -q origin main
-            git reset -q --hard origin/main
-            python - <<'PY'
-          import json, shutil
-          nuevas = json.load(open('/tmp/resultado.json'))
-          idx = json.load(open('canciones/index.json'))
-          arch = {x['archivo'] for x in nuevas}
-          for x in nuevas:
-              shutil.copy('/tmp/salida/' + x['archivo'], 'canciones/' + x['archivo'])
-          json.dump(nuevas + [x for x in idx if x['archivo'] not in arch], open('canciones/index.json', 'w'), ensure_ascii=False, indent=1)
-          PY
-            git add canciones
-            git commit -q -m "Canción convertida: $NOMBRE" || exit 0
-            if git push -q origin HEAD:main; then echo "Guardada."; exit 0; fi
-            sleep $((i*5))
-          done
-          echo "::error::No pude guardar la canción en el repositorio."
-          exit 1
+          bash convertidor/guardar.sh "Canción convertida: $NOMBRE"
+
+      # ----- Canción: separar pistas y preguntar qué convertir -----
+      - name: Separar instrumentos
+        if: inputs.tipo != 'Piano solo'
+        env:
+          NOMBRE: ${{ inputs.nombre }}
+        run: |
+          python convertidor/convertir.py separar /tmp/in/audio.wav "$NOMBRE" /tmp/pistas
+
+      - name: Guardar las pistas separadas (14 días)
+        if: inputs.tipo != 'Piano solo'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pistas
+          path: /tmp/pistas
+          retention-days: 14
+
+      - name: Preguntar qué instrumentos convertir
+        if: inputs.tipo != 'Piano solo'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOMBRE: ${{ inputs.nombre }}
+          URL_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create separacion --color 4fd1ff --description "Canción separada: elige instrumentos" --force
+          python convertidor/aviso.py crear /tmp/pistas "$URL_RUN" "${{ github.run_id }}" > /tmp/aviso.md
+          gh issue create --title "🎵 Elige instrumentos: $NOMBRE" --label separacion --body-file /tmp/aviso.md

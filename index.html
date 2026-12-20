@@ -74,7 +74,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v1.9.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v2.0.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega un link de YouTube o de un archivo MIDI (.mid)" aria-label="Link de YouTube o del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
@@ -116,9 +116,10 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
         <li>Graba el video con el botón de arriba y toca <b>Descargar grabación</b>. También sirve un mp3 que ya tengas.</li>
         <li>Sube el archivo a <b>Google Drive</b> o <b>Dropbox</b> y compártelo como <b>"Cualquier persona con el enlace"</b>. Copia ese link.</li>
         <li>Abre <a href="https://github.com/asalha2012-debug/piano-de-luz/actions/workflows/convertir.yml" target="_blank" rel="noopener">Convertir canción en GitHub</a>, toca <b>Run workflow</b>, pega el link, escribe el nombre, elige el tipo de audio y vuelve a tocar <b>Run workflow</b>.</li>
-        <li>Cuando termine (el círculo se pone verde), recarga esta página: la canción aparece en <b>Mis canciones</b>.</li>
+        <li><b>Piano solo:</b> cuando el círculo se pone verde, recarga esta página y la canción aparece en <b>Mis canciones</b>.</li>
+        <li><b>Canción:</b> primero se separa en voz, piano, guitarra, bajo, batería y otros. Te llega un aviso de GitHub con la lista: <b>marca los instrumentos que quieres</b> (puedes escuchar cada pista) y marca <b>Convertir ahora</b>. Cuando termine, te deja un comentario y la canción aparece en <b>Mis canciones</b>. Ver <a href="https://github.com/asalha2012-debug/piano-de-luz/issues?q=label%3Aseparacion" target="_blank" rel="noopener">canciones separadas</a>.</li>
       </ol>
-      <p class="small" style="margin:0">Usa modelos especializados: uno de piano (ByteDance) y, para canciones con voz, primero separa la voz, el bajo y los instrumentos (Demucs). Las canciones con voz salen en dos versiones: <b>fácil</b> (melodía y bajo) y <b>completa</b>.</p>
+      <p class="small" style="margin:0">Usa modelos especializados: uno de piano (ByteDance) y, para canciones con voz, primero separa la voz, el bajo y los instrumentos (Demucs). En las canciones tú eliges qué instrumentos pasar a notas: por ejemplo solo la voz y el bajo (fácil), o también el piano y la guitarra (completa).</p>
     </details>
   </section>
   <div id="stageWrap">
@@ -279,16 +280,17 @@ function parseMidi(buf){
   gl.forEach(g=>g.avg=g.notes.reduce((s,n)=>s+n.midi,0)/g.notes.length);
   const sorted=[...gl].sort((a,b)=>b.avg-a.avg);
   gl.forEach(g=>{
-    let h=null;
-    if(gl.length===2) h=g===sorted[0]?'R':'L';
-    else if(gl.length>2) h=g.avg>=60?'R':'L';
+    let h=/derecha/i.test(g.name)?'R':/izquierda/i.test(g.name)?'L':null;
+    if(!h&&gl.length===2) h=g===sorted[0]?'R':'L';
+    else if(!h&&gl.length>2) h=g.avg>=60?'R':'L';
     for(const n of g.notes){lastTick=Math.max(lastTick,n.t1);
       const time=t2s(n.t0); out.push({midi:n.midi,time,dur:Math.max(0.05,t2s(n.t1)-time),vel:n.vel,hand:h||(n.midi>=60?'R':'L')})}
   });
   const sig=sigs.sort((a,b)=>a.tick-b.tick)[0]||{num:4,den:4};
   const tpm=div*4*sig.num/sig.den, measures=[];
   for(let tk=0;tk<=lastTick+tpm;tk+=tpm) measures.push(t2s(tk));
-  const info=gl.length>=2?`${gl.length} pistas. Derecha: ${sorted[0].name||'pista 1'}, izquierda: ${sorted[sorted.length-1].name||'pista 2'}.`:'Una sola pista: separé las manos en el Do central.';
+  const named=gl.filter(g=>/derecha|izquierda/i.test(g.name));
+  const info=named.length?'Pistas: '+[...new Set(named.map(g=>g.name.replace(/\s*mano (derecha|izquierda)/i,'')))].join(', ')+'. Cada una ya viene asignada a su mano.':gl.length>=2?`${gl.length} pistas. Derecha: ${sorted[0].name||'pista 1'}, izquierda: ${sorted[sorted.length-1].name||'pista 2'}.`:'Una sola pista: separé las manos en el Do central.';
   return {notes:out,measures,info};
 }
 
