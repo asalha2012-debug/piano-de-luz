@@ -59,7 +59,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v1.4.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v1.5.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega el link de un archivo MIDI (.mid)" aria-label="Link del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
@@ -142,7 +142,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 
   <div class="help">
     <p><b>Cómo se usa.</b> Las notas caen hacia el piano. Antes de que lleguen, un haz de luz baja por su carril y la tecla se va encendiendo de a poco, para que prepares la mano. Cuando la nota toca la línea, esa es la tecla que tienes que tocar.</p>
-    <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
+    <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si tocas una nota equivocada, la pantalla parpadea en rojo, se cuenta un desacierto y tienes que volver a tocar la nota (o el acorde completo). Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
     <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. Si dejas activado "subir la velocidad sola", cada intento que salga bien sube la velocidad un 10% hasta llegar al 100%.</p>
     <p><b>¿De dónde saco canciones?</b> Busca "<i>nombre de la canción</i> midi piano" y usa el link directo al archivo .mid. Si el sitio no deja cargarlo por link, descarga el archivo y usa "Abrir archivo". Los links de YouTube o Spotify no sirven, porque son audio grabado y no notas. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>
   </div>
@@ -164,7 +164,7 @@ let loopOn=false, A=0, B=0, hist=[], streak=0, passStart=-2, wrong=0, cIdx=0, wa
 let lo=48, hi=84, kbOct=0;
 const heldKb=new Set(), heldMidi=new Set();
 let flashes=[];
-let ctx=null, master=null, voices=new Set(), curV=1;
+let ctx=null, master=null, voices=new Set(), curV=1, badT=0;
 const synthUntil=new Float64Array(128);
 
 /* ---------- Mensajes ---------- */
@@ -273,7 +273,7 @@ function lowerBound(x){let a=0,b=times.length;while(a<b){const m=(a+b)>>1;if(tim
 function seek(s){
   t=s; passStart=s; wrong=0; waiting=false; stopAll();
   for(const n of notes){const after=n.time>=s-0.001; n.hit=false; n.miss=false; n.judged=!after; n.sched=!after}
-  for(const c of chords){c.done=c.time<s-0.001; c.wrong=false; c.clean=false}
+  for(const c of chords){c.done=c.time<s-0.001; c.wrong=false; c.clean=false; c.pend=0}
   cIdx=0;
 }
 function currentChord(){
@@ -327,9 +327,10 @@ function noteOn(m,src){
     // paso a paso: solo se acepta cuando la nota ya llegó a la línea y la canción está detenida
     if(!c||!waiting)return;
     if(src==='mic'&&performance.now()-waitStart<120)return;
-    const n=c.notes.find(n=>n.midi===m&&!n.hit);
-    if(n){n.hit=true;n.judged=true;flashKey(m,COL.ok);if(c.notes.every(n=>n.hit))completeChord(c);return}
-    if(src!=='mic'){c.wrong=true;wrong++;flashKey(m,COL.bad)}
+    const n=c.notes.find(x=>x.midi===m);
+    if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit))c.pend=performance.now()}return}
+    // nota equivocada: cuenta como desacierto y NO avanza; hay que volver a tocar la nota (o el acorde) completo
+    c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=performance.now()
   }else{
     const win=0.2*speed+0.06; let best=null,bd=1e9;
     for(let i=lowerBound(t-win);i<notes.length&&notes[i].time<=t+win;i++){const n=notes[i];
@@ -407,7 +408,7 @@ function micFrame(now){
   for(let m=L;m<=H;m++){
     const f=440*2**((m-69)/12), r=m0[m]/noise, rs=(m0[m]+0.5*pk(2*f)+0.3*pk(3*f))/noise, ex=exp.has(m);
     let cand=gate&&(ex&&mode!=='wait'?(r>thr*0.55||rs>thr*1.3):(r>thr&&m0[m]>=0.8*Math.max(m0[m-1]||0,m0[m+1]||0)));
-    if(cand&&!ex)for(const dd of[12,19,24]){const b=m-dd;if(b>=L&&pres[b]&&m0[m]<1.5*m0[b]){cand=false;break}}
+    if(cand&&(!ex||mode==='wait'))for(const dd of[12,19,24,28]){const b=m-dd;if(b>=L&&pres[b]&&!(ex&&exp.has(b))&&m0[m]<1.5*m0[b]){cand=false;break}}
     if(cand){onF[m]=Math.min(200,onF[m]+1);offF[m]=0}else{offF[m]=Math.min(200,offF[m]+1);onF[m]=0}
     const was=pres[m];
     if(!was&&onF[m]>=(mode==='wait'?3:2))pres[m]=1; else if(was&&offF[m]>=4)pres[m]=0;
@@ -432,6 +433,7 @@ function frame(now){
   if(song&&playing){
     let nt=t+dt*speed;
     curV=speed;
+    if(mode==='wait'){const c0=currentChord();if(c0&&c0.pend&&waiting&&now-c0.pend>=200){c0.notes.forEach(x=>x.judged=true);completeChord(c0)}}
     if(mode==='wait'){const c=currentChord(); if(c){curV=Math.max(speed,(c.time-t)/0.45);nt=t+dt*curV; if(nt>=c.time){nt=c.time;if(!waiting){waiting=true;waitStart=now}}}}
     t=nt; scheduleAudio();
     if(mode==='real'){const win=0.2*speed+0.06;
@@ -554,6 +556,8 @@ function draw(now){
   if(playing&&mode==='wait'&&waiting){const c=currentChord();if(c){const txt='Toca: '+c.notes.filter(n=>!n.hit).map(n=>nname(n.midi)).join(' + ');
     g.font='700 18px Figtree,sans-serif';g.textAlign='center';const tw=g.measureText(txt).width+28;
     g.fillStyle='rgba(10,14,20,0.85)';rr(W/2-tw/2,14,tw,36,10);g.fill();g.fillStyle='#ffd24f';g.fillText(txt,W/2,38)}}
+  if(playing&&mode==='wait'&&wrong>0){g.font='700 15px Figtree,sans-serif';g.textAlign='right';g.fillStyle=COL.bad;g.fillText('Desaciertos: '+wrong,W-14,30)}
+  if(now-badT<450){g.fillStyle=`rgba(255,77,94,${0.18*(1-(now-badT)/450)})`;g.fillRect(0,0,W,hitY)}
   if(t<startBound()&&playing){const s=Math.ceil((startBound()-t)/speed);if(s>0&&s<=3){g.font='800 64px Figtree,sans-serif';g.textAlign='center';g.fillStyle='rgba(255,255,255,0.15)';g.fillText(s,W/2,hitY/2)}}
 }
 function drawTimeline(){
