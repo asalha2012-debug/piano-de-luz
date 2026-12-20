@@ -13,6 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 18px;max-width:1400px;margin:auto}
 h1{font-size:30px;line-height:1.05;margin:0 12px 0 0;font-weight:800;letter-spacing:-.02em}
 h1 span{color:var(--r)}
+h1 sup{font-size:13px;font-weight:600;color:var(--mute);margin-left:6px;vertical-align:top;position:relative;top:2px;letter-spacing:0}
 .load{display:flex;flex:1 1 420px;gap:8px;flex-wrap:wrap}
 input[type=url]{flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
 button,.btn,select{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
@@ -58,7 +59,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v1.4.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega el link de un archivo MIDI (.mid)" aria-label="Link del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
