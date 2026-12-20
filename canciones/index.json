@@ -1,1 +1,10 @@
-[]
+[
+ {
+  "titulo": "Prueba piano",
+  "archivo": "prueba-piano.mid",
+  "version": "Piano",
+  "notas": 45,
+  "fecha": "2026-12-20",
+  "tempo": 120
+ }
+]
