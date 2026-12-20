@@ -59,7 +59,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v1.5.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v1.6.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega el link de un archivo MIDI (.mid)" aria-label="Link del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
@@ -124,8 +124,10 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <div class="row" style="margin-top:10px">
         <span class="small">Nivel</span><div class="meter"><i id="lvl"></i></div>
       </div>
-      <label style="margin-top:10px">Sensibilidad <input type="range" id="sens" min="1" max="10" value="6"></label>
+      <label style="margin-top:10px">Sensibilidad <input type="range" id="sens" min="1" max="10" value="6"></label><br>
+      <label style="margin-top:6px"><input type="checkbox" id="micWrong" checked> Contar notas equivocadas con el micrófono</label>
       <p class="small" style="margin:10px 0 0">Oigo: <b id="heard" style="color:var(--ink)">–</b></p>
+      <p class="small" id="lastWrong" style="margin:4px 0 0;color:var(--bad)"></p>
       <p class="small" id="inStatus" style="margin:6px 0 0">Sin micrófono ni piano conectado. Puedes probar con el teclado del computador: fila <kbd>Z</kbd>…<kbd>M</kbd> y fila <kbd>Q</kbd>…<kbd>P</kbd>; <kbd>↑</kbd>/<kbd>↓</kbd> cambian la octava.</p>
     </section>
 
@@ -329,6 +331,7 @@ function noteOn(m,src){
     if(src==='mic'&&performance.now()-waitStart<120)return;
     const n=c.notes.find(x=>x.midi===m);
     if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit))c.pend=performance.now()}return}
+    if(src==='mic')return; // con micrófono los errores se deciden en micJudge (más seguro)
     // nota equivocada: cuenta como desacierto y NO avanza; hay que volver a tocar la nota (o el acorde) completo
     c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=performance.now()
   }else{
@@ -339,7 +342,8 @@ function noteOn(m,src){
     else if(src!=='mic'){wrong++;flashKey(m,COL.bad)}
   }
 }
-function completeChord(c){
+let prevChord=new Set();
+function completeChord(c){prevChord=new Set(c.notes.map(n=>n.midi));
   const waited=waiting?(performance.now()-waitStart)/1000:0;
   c.done=true; c.clean=!c.wrong&&waited<1.5; waiting=false; cIdx++;
 }
@@ -408,6 +412,7 @@ function micFrame(now){
   for(let m=L;m<=H;m++){
     const f=440*2**((m-69)/12), r=m0[m]/noise, rs=(m0[m]+0.5*pk(2*f)+0.3*pk(3*f))/noise, ex=exp.has(m);
     let cand=gate&&(ex&&mode!=='wait'?(r>thr*0.55||rs>thr*1.3):(r>thr&&m0[m]>=0.8*Math.max(m0[m-1]||0,m0[m+1]||0)));
+    if(!cand&&gate&&ex&&mode==='wait'&&m<60&&r>thr*0.3&&pk(2*f)/noise>thr&&pk(3*f)/noise>thr*0.4)cand=true;
     if(cand&&(!ex||mode==='wait'))for(const dd of[12,19,24,28]){const b=m-dd;if(b>=L&&pres[b]&&!(ex&&exp.has(b))&&m0[m]<1.5*m0[b]){cand=false;break}}
     if(cand){onF[m]=Math.min(200,onF[m]+1);offF[m]=0}else{offF[m]=Math.min(200,offF[m]+1);onF[m]=0}
     const was=pres[m];
@@ -418,8 +423,31 @@ function micFrame(now){
     if(pres[m])heard.push(m);
   }
   mic.hp=(mic.hp+1)%8; for(let m=L;m<=H;m++)hist[m*8+mic.hp]=m0[m];
+  micJudge(now,rms,heard);
   $('lvl').style.width=Math.min(100,rms*600)+'%';
   $('heard').textContent=heard.length?heard.slice(0,6).map(nname).join(' · '):'–';
+}
+// Decide si hubo una nota equivocada. Solo cuenta un desacierto si, tras un golpe claro,
+// durante ~0,3 s NO se oye ninguna nota esperada y SÍ se oye con claridad otra nota
+// que no es armónico de la esperada, ni la nota anterior que sigue sonando, ni el sonido de la página.
+function micJudge(now,rms,heard){
+  const rh=mic.rh||(mic.rh=[]); const minR=rh.length?Math.min(...rh):rms; rh.push(rms); if(rh.length>8)rh.shift();
+  const c=song&&playing&&mode==='wait'?currentChord():null;
+  if(!c||!waiting||!$('micWrong').checked){mic.win=null;return}
+  if(!mic.win&&rms>0.006&&rms>1.8*minR&&now-waitStart>150)mic.win={t0:now,cnt:new Uint8Array(128),exp:0};
+  const w=mic.win; if(!w)return;
+  const ex=c.notes.map(n=>n.midi);
+  for(const m of heard){w.cnt[m]++; if(ex.includes(m))w.exp++}
+  if(now-w.t0<300)return;
+  mic.win=null;
+  if(w.exp>=1)return; // se oyó la nota correcta: no es error
+  let D=-1,best=0; for(let m=0;m<128;m++)if(w.cnt[m]>=4&&(w.cnt[m]>best||(w.cnt[m]===best&&D>=0&&mic.m0[m]>mic.m0[D]))){best=w.cnt[m];D=m}
+  if(D<0)return; // no se oyó nada claro
+  const rel=ex.some(e=>[0,12,19,24,28,31,36,-12].includes(D-e));
+  const ct=ctx.currentTime,echo=ct<synthUntil[D]||[12,19,24].some(dd=>D-dd>=0&&ct<synthUntil[D-dd]);
+  if(rel||prevChord.has(D)||echo)return;
+  c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(D,COL.bad);badT=now;
+  $('lastWrong').textContent=`Marqué error porque oí ${nname(D)} y esperaba ${ex.map(nname).join(' + ')}.`;
 }
 function updInStatus(){
   const parts=[]; if(mic)parts.push('micrófono activo'); if(midiNames.length)parts.push('piano: '+midiNames.join(', '));
