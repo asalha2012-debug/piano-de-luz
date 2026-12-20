@@ -70,7 +70,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v1.7.0</sup></h1>
+  <h1>Piano <span>de luz</span><sup id="ver">v1.8.0</sup></h1>
   <form class="load" id="loadForm">
     <input type="url" id="url" placeholder="Pega un link de YouTube o de un archivo MIDI (.mid)" aria-label="Link de YouTube o del archivo MIDI">
     <button type="submit" class="main">Cargar</button>
@@ -163,6 +163,8 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <label style="margin-top:6px"><input type="checkbox" id="micWrong" checked> Contar notas equivocadas con el micrófono</label>
       <p class="small" style="margin:10px 0 0">Oigo: <b id="heard" style="color:var(--ink)">–</b></p>
       <p class="small" id="lastWrong" style="margin:4px 0 0;color:var(--bad)"></p>
+      <p class="small" id="midiDiag" hidden style="margin:8px 0 0;color:var(--ink)"></p>
+      <p class="small" id="midiLast" style="margin:4px 0 0;color:var(--ok)"></p>
       <p class="small" id="inStatus" style="margin:6px 0 0">Sin micrófono ni piano conectado. Puedes probar con el teclado del computador: fila <kbd>Z</kbd>…<kbd>M</kbd> y fila <kbd>Q</kbd>…<kbd>P</kbd>; <kbd>↑</kbd>/<kbd>↓</kbd> cambian la octava.</p>
     </section>
 
@@ -409,15 +411,23 @@ addEventListener('blur',()=>heldKb.clear());
 /* MIDI */
 let midiNames=[];
 $('midiBtn').onclick=async()=>{
-  if(!navigator.requestMIDIAccess){msg('Este navegador no permite pianos MIDI. Prueba con Chrome o Edge.',1);return}
+  const out=$('midiDiag');out.hidden=false;
+  const isSafari=/^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
+  if(!navigator.requestMIDIAccess){out.textContent=isSafari?'Safari no permite pianos MIDI. Abre esta página en Google Chrome o Microsoft Edge.':'Este navegador no permite pianos MIDI. Abre esta página en Google Chrome o Microsoft Edge.';return}
+  out.textContent='Pidiendo permiso al navegador…';
   try{const acc=await navigator.requestMIDIAccess();
     const bind=()=>{midiNames=[];acc.inputs.forEach(inp=>{midiNames.push(inp.name);inp.onmidimessage=ev=>{const[st,a,b]=ev.data,ty=st&0xF0;
-      if(ty===0x90&&b>0){heldMidi.add(a);noteOn(a,'midi')}else if(ty===0x80||(ty===0x90&&b===0))heldMidi.delete(a)}});
+      if(ty===0x90&&b>0){heldMidi.add(a);noteOn(a,'midi');$('midiLast').textContent='Recibí del piano: '+nname(a)}
+      else if(ty===0x80||(ty===0x90&&b===0))heldMidi.delete(a)}});
       $('midiBtn').classList.toggle('on',midiNames.length>0);
-      $('midiBtn').textContent=midiNames.length?'Piano conectado':'Conectar piano MIDI'; updInStatus()};
+      $('midiBtn').textContent=midiNames.length?'Piano conectado':'Buscar piano otra vez';
+      out.textContent=midiNames.length?`El navegador ve: ${midiNames.join(', ')}. Toca una tecla del piano para comprobar que llegan las notas.`
+        :'Permiso aceptado, pero el navegador no ve ningún piano. Revisa que el Mac lo vea en "Configuración de Audio MIDI" (Ventana → Mostrar estudio MIDI). Después cierra Chrome por completo (Cmd+Q), ábrelo y vuelve a tocar este botón.';
+      updInStatus()};
     bind(); acc.onstatechange=bind;
-    if(!midiNames.length) msg('No veo ningún piano MIDI. Conéctalo por USB y vuelve a intentar.',1);
-  }catch(e){msg('No se pudo acceder al MIDI: '+e.message,1)}
+  }catch(e){out.textContent=e.name==='NotAllowedError'||e.name==='SecurityError'
+    ?'El navegador bloqueó el acceso al piano. Toca el ícono a la izquierda de la dirección de la página, busca "Dispositivos MIDI" (o "Control total de dispositivos MIDI"), ponlo en Permitir y recarga.'
+    :'No se pudo acceder al piano: '+e.message}
 };
 
 /* Micrófono */
