@@ -141,7 +141,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 
   <div class="help">
     <p><b>Cómo se usa.</b> Las notas caen hacia el piano. Antes de que lleguen, un haz de luz baja por su carril y la tecla se va encendiendo de a poco, para que prepares la mano. Cuando la nota toca la línea, esa es la tecla que tienes que tocar.</p>
-    <p><b>Esperarme:</b> la canción se detiene en cada nota hasta que la toques bien. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
+    <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
     <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. Si dejas activado "subir la velocidad sola", cada intento que salga bien sube la velocidad un 10% hasta llegar al 100%.</p>
     <p><b>¿De dónde saco canciones?</b> Busca "<i>nombre de la canción</i> midi piano" y usa el link directo al archivo .mid. Si el sitio no deja cargarlo por link, descarga el archivo y usa "Abrir archivo". Los links de YouTube o Spotify no sirven, porque son audio grabado y no notas. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>
   </div>
@@ -163,7 +163,8 @@ let loopOn=false, A=0, B=0, hist=[], streak=0, passStart=-2, wrong=0, cIdx=0, wa
 let lo=48, hi=84, kbOct=0;
 const heldKb=new Set(), heldMidi=new Set();
 let flashes=[];
-let ctx=null, master=null, voices=new Set();
+let ctx=null, master=null, voices=new Set(), curV=1;
+const synthUntil=new Float64Array(128);
 
 /* ---------- Mensajes ---------- */
 const msg=(s,err)=>{$('msg').textContent=s;$('msg').className=err?'err':''};
@@ -300,19 +301,19 @@ function playNote(m,when,dur,vel=0.8){
   const oscs=[[1,1],[2,0.45],[3,0.18],[4,0.08]].map(([h,a])=>{
     const o=ctx.createOscillator(), og=ctx.createGain(); o.frequency.value=f*h*(1+0.0004*h*h); og.gain.value=a;
     o.connect(og); og.connect(g); o.start(when); o.stop(end); return o});
-  const v={oscs,g}; voices.add(v); oscs[0].onended=()=>voices.delete(v);
+  synthUntil[m]=Math.max(synthUntil[m],end); const v={oscs,g}; voices.add(v); oscs[0].onended=()=>voices.delete(v);
 }
 function stopAll(){ if(!ctx) return; const now=ctx.currentTime;
   for(const v of voices){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0,now,0.03);v.oscs.forEach(o=>o.stop(now+0.2))}catch(e){}} voices.clear() }
 function scheduleAudio(){
   if(!ctx) return;
-  const horizon=t+0.15*speed, cur=mode==='wait'?currentChord():null;
+  const horizon=t+0.15*curV, cur=mode==='wait'?currentChord():null;
   for(let i=lowerBound(t-0.05);i<notes.length;i++){const n=notes[i]; if(n.time>horizon)break; if(n.sched)continue;
     if(!inRegion(n)){n.sched=true;continue}
     const snd=mode==='listen'||(practiced(n)?$('sMine').checked:$('sOther').checked);
     if(!snd){n.sched=true;continue}
     if(cur&&n.time>=cur.time-0.001)continue;
-    playNote(n.midi,ctx.currentTime+Math.max(0,(n.time-t)/speed),n.dur/speed,n.vel); n.sched=true}
+    playNote(n.midi,ctx.currentTime+Math.max(0,(n.time-t)/curV),n.dur/speed,n.vel); n.sched=true}
 }
 
 /* ---------- Entradas ---------- */
@@ -322,9 +323,12 @@ function noteOn(m,src){
   if(!song||!playing||mode==='listen') return;
   if(mode==='wait'){
     const c=currentChord();
-    if(c&&c.time-t<=0.6){const n=c.notes.find(n=>n.midi===m&&!n.hit);
-      if(n){n.hit=true;n.judged=true;flashKey(m,COL.ok);if(c.notes.every(n=>n.hit))completeChord(c);return}}
-    if(src!=='mic'){if(c)c.wrong=true;wrong++;flashKey(m,COL.bad)}
+    // paso a paso: solo se acepta cuando la nota ya llegó a la línea y la canción está detenida
+    if(!c||!waiting)return;
+    if(src==='mic'&&performance.now()-waitStart<120)return;
+    const n=c.notes.find(n=>n.midi===m&&!n.hit);
+    if(n){n.hit=true;n.judged=true;flashKey(m,COL.ok);if(c.notes.every(n=>n.hit))completeChord(c);return}
+    if(src!=='mic'){c.wrong=true;wrong++;flashKey(m,COL.bad)}
   }else{
     const win=0.2*speed+0.06; let best=null,bd=1e9;
     for(let i=lowerBound(t-win);i<notes.length&&notes[i].time<=t+win;i++){const n=notes[i];
@@ -401,13 +405,14 @@ function micFrame(now){
   const heard=[];
   for(let m=L;m<=H;m++){
     const f=440*2**((m-69)/12), r=m0[m]/noise, rs=(m0[m]+0.5*pk(2*f)+0.3*pk(3*f))/noise, ex=exp.has(m);
-    let cand=gate&&(ex?(r>thr*0.55||rs>thr*1.3):(r>thr&&m0[m]>=0.8*Math.max(m0[m-1]||0,m0[m+1]||0)));
+    let cand=gate&&(ex&&mode!=='wait'?(r>thr*0.55||rs>thr*1.3):(r>thr&&m0[m]>=0.8*Math.max(m0[m-1]||0,m0[m+1]||0)));
     if(cand&&!ex)for(const dd of[12,19,24]){const b=m-dd;if(b>=L&&pres[b]&&m0[m]<1.5*m0[b]){cand=false;break}}
     if(cand){onF[m]=Math.min(200,onF[m]+1);offF[m]=0}else{offF[m]=Math.min(200,offF[m]+1);onF[m]=0}
     const was=pres[m];
-    if(!was&&onF[m]>=2)pres[m]=1; else if(was&&offF[m]>=4)pres[m]=0;
+    if(!was&&onF[m]>=(mode==='wait'?3:2))pres[m]=1; else if(was&&offF[m]>=4)pres[m]=0;
     let mn=1e9; for(let k=0;k<8;k++)mn=Math.min(mn,hist[m*8+k]);
-    if(pres[m]&&(!was||(mn>0&&m0[m]>2.2*mn))&&now-mic.lastOn[m]>150){mic.lastOn[m]=now;noteOn(m,'mic')}
+    const ct=ctx.currentTime,echo=ct<synthUntil[m]||[12,19,24].some(dd=>m-dd>=0&&ct<synthUntil[m-dd]);
+    if(pres[m]&&!echo&&(!was||(mn>0&&m0[m]>2.2*mn))&&now-mic.lastOn[m]>150){mic.lastOn[m]=now;noteOn(m,'mic')}
     if(pres[m])heard.push(m);
   }
   mic.hp=(mic.hp+1)%8; for(let m=L;m<=H;m++)hist[m*8+mic.hp]=m0[m];
@@ -425,7 +430,8 @@ function frame(now){
   const dt=Math.min(0.1,(now-last)/1000); last=now;
   if(song&&playing){
     let nt=t+dt*speed;
-    if(mode==='wait'){const c=currentChord(); if(c&&nt>=c.time){nt=c.time;if(!waiting){waiting=true;waitStart=now}}}
+    curV=speed;
+    if(mode==='wait'){const c=currentChord(); if(c){curV=Math.max(speed,(c.time-t)/0.45);nt=t+dt*curV; if(nt>=c.time){nt=c.time;if(!waiting){waiting=true;waitStart=now}}}}
     t=nt; scheduleAudio();
     if(mode==='real'){const win=0.2*speed+0.06;
       for(let i=lowerBound(t-win-1);i<notes.length&&notes[i].time<t-win;i++){const n=notes[i];
@@ -529,10 +535,12 @@ function draw(now){
   const user=new Set([...heldKb,...heldMidi]);if(mic)for(let m=lo;m<=hi;m++)if(mic.pres[m])user.add(m);
   const expSet=new Set();for(const n of vis)if(n.time<=t+0.3&&n.time+n.dur>t-0.2)expSet.add(n.midi);
   if(mode==='wait'){const c=currentChord();if(c)c.notes.forEach(n=>expSet.add(n.midi))}
+  const pend=new Set();if(playing&&mode==='wait'&&waiting){const c=currentChord();if(c)c.notes.forEach(n=>{if(!n.hit)pend.add(n.midi)})}
   const drawKey=(m)=>{const k=K[m],h=k.b?kbH*0.62:kbH,x=k.b?k.x:k.x+1,w=k.b?k.w:k.w-2;
     rr(x,hitY,w,h,k.b?3:5);g.fillStyle=k.b?'#16191f':'#f3f1ec';g.fill();
     if(act[m]){g.fillStyle=COL[act[m]];g.globalAlpha=0.9;g.fill();g.globalAlpha=1}
     else if(ant[m]>0){g.fillStyle=COL[antH[m]];g.globalAlpha=0.55*ant[m]**2.2;g.fill();g.globalAlpha=1}
+    if(pend.has(m)){rr(x+1.5,hitY+1.5,w-3,h-3,k.b?3:5);g.lineWidth=3;g.strokeStyle=`rgba(255,210,79,${0.55+0.45*Math.sin(now/140)})`;g.stroke()}
     if(user.has(m)){g.fillStyle=expSet.has(m)||mode==='listen'?COL.ok:COL.bad;rr(x+2,hitY+h-Math.min(16,h*0.18)-3,w-4,Math.min(16,h*0.18),4);g.fill()}
     if(!k.b&&m%12===0&&ww>=14){g.fillStyle='#8a8f99';g.font='11px Figtree,sans-serif';g.textAlign='center';g.fillText(nname(m),k.x+k.w/2,hitY+h-(user.has(m)?24:8))}
   };
