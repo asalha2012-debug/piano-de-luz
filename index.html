@@ -18,12 +18,13 @@ h1 sup{font-size:13px;font-weight:600;color:var(--mute);margin-left:6px;vertical
 .load{display:flex;flex:1 1 420px;gap:8px;flex-wrap:wrap;align-items:center}
 #fileName{flex:1 1 160px;overflow-wrap:anywhere}
 #fileName.sel{color:var(--ink);font-size:15px;font-weight:600}
-body.fs header{padding:6px 12px}
-body.fs h1{font-size:20px}
-body.fs #loadForm,body.fs #msg,body.fs #conv,body.fs .grid,body.fs .help{display:none!important}
-body.fs main{max-width:none;padding:0 12px 6px}
-body.fs .bar{margin-top:6px;gap:6px 12px}
-body.fs #timeline{height:34px;margin-top:6px}
+#fsCtl{display:none;position:absolute;top:8px;right:8px;gap:8px;z-index:5}
+#fsCtl button{min-width:44px;background:rgba(20,24,32,.55);border-color:rgba(255,255,255,.15);font-size:18px;padding:6px 12px}
+body.fs{overflow:hidden}
+body.fs header,body.fs #conv,body.fs #timeline,body.fs .bar,body.fs .grid,body.fs .help{display:none!important}
+body.fs main{max-width:none;padding:0;margin:0}
+body.fs #stageWrap{border:0;border-radius:0}
+body.fs #fsCtl{display:flex}
 input[type=url],input[type=search]{flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
 button,.btn,select{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:hover,.btn:hover{border-color:#3a4456}
@@ -88,7 +89,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.3.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.4.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa horizontal">⛶ Pantalla completa</button>
   </div>
   <form class="load" id="loadForm">
@@ -145,6 +146,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   </section>
   <div id="stageWrap">
     <canvas id="stage"></canvas>
+    <div id="fsCtl"><button id="fsPlay" title="Tocar o pausar">▶</button><button id="fsExit" title="Salir de pantalla completa">✕</button></div>
     <div id="banner"><b id="bTitle"></b><div id="bText" class="small"></div><div class="row" id="bBtns"></div></div>
   </div>
   <canvas id="timeline" aria-label="Línea de tiempo: haz clic para saltar, arrastra para marcar una parte a repetir"></canvas>
@@ -703,7 +705,7 @@ function nextSection(){const len=B-A;if(B>=song.dur-0.01){hideBanner();msg('Esa 
 function togglePlay(){if(!song)return;ensureAudio();hideBanner();
   if(!playing&&t>=(loopOn?B:song.dur)-0.01)seek(loopOn?A-lead():song.first-lead());
   playing=!playing;if(!playing){stopAll();for(const n of notes)if(n.time>=t)n.sched=false}updPlay()}
-function updPlay(){$('play').textContent=playing?'❚❚ Pausa':'▶ Tocar'}
+function updPlay(){$('play').textContent=playing?'❚❚ Pausa':'▶ Tocar';$('fsPlay').textContent=playing?'❚❚':'▶'}
 $('play').onclick=togglePlay;
 $('restart').onclick=()=>{if(!song)return;hideBanner();seek(loopOn?A-lead():song.first-lead())};
 function segInit(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -1000,8 +1002,10 @@ $('stemConv').onclick=convertStems;
 $('convAll').onclick=()=>{if(clipBytes)transcribeBuffer(clipBytes.slice(0),clipTitle)};
 /* Pantalla completa horizontal */
 function fitFs(){const st=$('stage');if(!document.body.classList.contains('fs')){st.style.height='';return}
-  const other=document.body.scrollHeight-st.offsetHeight;st.style.height=Math.max(150,innerHeight-other-2)+'px'}
-function setFs(on){document.body.classList.toggle('fs',on);$('fsBtn').textContent=on?'✕ Salir':'⛶ Pantalla completa';fitFs();requestAnimationFrame(fitFs)}
+  st.style.height=innerHeight+'px'}
+function setFs(on){document.body.classList.toggle('fs',on);fitFs();requestAnimationFrame(fitFs)}
+$('fsPlay').onclick=()=>$('play').click();
+$('fsExit').onclick=()=>$('fsBtn').onclick();
 $('fsBtn').onclick=async()=>{const el=document.documentElement,on=document.body.classList.contains('fs');
   if(on){if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});
     try{screen.orientation.unlock()}catch(e){}setFs(false);return}
