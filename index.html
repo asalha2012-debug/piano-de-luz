@@ -89,7 +89,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.5.1</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.5.2</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -406,12 +406,19 @@ function noteOn(m,src){
   if(src==='kb'&&$('kbSound').checked){ensureAudio();playNote(m,ctx.currentTime,0.5,0.8)}
   if(!song||!playing||mode==='listen') return;
   if(mode==='wait'){
-    const c=currentChord();
-    // paso a paso: solo se acepta cuando la nota ya llegó a la línea y la canción está detenida
-    if(!c||!waiting)return;
-    if(src==='mic'&&performance.now()-waitStart<120)return;
+    const c=currentChord();if(!c)return;
+    const nowMs=performance.now();
+    // Si tocas antes de que la nota llegue a la línea, también vale: así puedes seguir el ritmo de la canción.
+    if(!waiting){
+      if(c.time-t>LOOK)return;
+      if(src==='mic'&&(prevChord.has(m)||nowMs-lastDone<150))return; // con micrófono, evita confundir la nota anterior que sigue sonando
+      const n=c.notes.find(x=>x.midi===m);
+      if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit))completeChord(c)}return}
+      if(src==='mic'||prevChord.has(m))return;
+      c.wrong=true;wrong++;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=nowMs;return}
+    if(src==='mic'&&nowMs-waitStart<120)return;
     const n=c.notes.find(x=>x.midi===m);
-    if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit))c.pend=performance.now()}return}
+    if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit)){if(src==='mic')c.pend=nowMs;else completeChord(c)}}return}
     if(src==='mic')return; // con micrófono los errores se deciden en micJudge (más seguro)
     // nota equivocada: cuenta como desacierto y NO avanza; hay que volver a tocar la nota (o el acorde) completo
     c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=performance.now()
@@ -423,10 +430,10 @@ function noteOn(m,src){
     else if(src!=='mic'){wrong++;flashKey(m,COL.bad)}
   }
 }
-let prevChord=new Set();
+let prevChord=new Set(),lastDone=0;
 function completeChord(c){prevChord=new Set(c.notes.map(n=>n.midi));
   const waited=waiting?(performance.now()-waitStart)/1000:0;
-  c.done=true; c.clean=!c.wrong&&waited<1.5; waiting=false; cIdx++;
+  c.done=true; c.clean=!c.wrong&&waited<1.5; waiting=false; cIdx++; lastDone=performance.now();
 }
 const KEYS={z:0,s:1,x:2,d:3,c:4,v:5,g:6,b:7,h:8,n:9,j:10,m:11,',':12,q:12,2:13,w:14,3:15,e:16,r:17,5:18,t:19,6:20,y:21,7:22,u:23,i:24,9:25,o:26,0:27,p:28};
 addEventListener('keydown',e=>{
@@ -522,7 +529,7 @@ function micFrame(now){
 function micJudge(now,rms,heard){
   const rh=mic.rh||(mic.rh=[]); const minR=rh.length?Math.min(...rh):rms; rh.push(rms); if(rh.length>8)rh.shift();
   const c=song&&playing&&mode==='wait'?currentChord():null;
-  if(!c||!waiting||!$('micWrong').checked){mic.win=null;return}
+  if(!c||!waiting||c.pend||!$('micWrong').checked){mic.win=null;return}
   if(!mic.win&&rms>0.006&&rms>1.8*minR&&now-waitStart>150)mic.win={t0:now,cnt:new Uint8Array(128),exp:0};
   const w=mic.win; if(!w)return;
   const ex=c.notes.map(n=>n.midi);
@@ -550,7 +557,7 @@ function frame(now){
   if(song&&playing){
     let nt=t+dt*speed;
     curV=speed;
-    if(mode==='wait'){const c0=currentChord();if(c0&&c0.pend&&waiting&&now-c0.pend>=200){c0.notes.forEach(x=>x.judged=true);completeChord(c0)}}
+    if(mode==='wait'){const c0=currentChord();if(c0&&c0.pend&&waiting&&now-c0.pend>=120){c0.notes.forEach(x=>x.judged=true);completeChord(c0)}}
     if(mode==='wait'){const c=currentChord(); if(c){curV=Math.max(speed,(c.time-t)/0.45);nt=t+dt*curV; if(nt>=c.time){nt=c.time;if(!waiting){waiting=true;waitStart=now}}}}
     t=nt; scheduleAudio();
     if(mode==='real'){const win=0.2*speed+0.06;
