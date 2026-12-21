@@ -14,7 +14,16 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 18px
 h1{font-size:30px;line-height:1.05;margin:0 12px 0 0;font-weight:800;letter-spacing:-.02em}
 h1 span{color:var(--r)}
 h1 sup{font-size:13px;font-weight:600;color:var(--mute);margin-left:6px;vertical-align:top;position:relative;top:2px;letter-spacing:0}
-.load{display:flex;flex:1 1 420px;gap:8px;flex-wrap:wrap}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+.load{display:flex;flex:1 1 420px;gap:8px;flex-wrap:wrap;align-items:center}
+#fileName{flex:1 1 160px;overflow-wrap:anywhere}
+#fileName.sel{color:var(--ink);font-size:15px;font-weight:600}
+body.fs header{padding:6px 12px}
+body.fs h1{font-size:20px}
+body.fs #loadForm,body.fs #msg,body.fs #conv,body.fs .grid,body.fs .help{display:none!important}
+body.fs main{max-width:none;padding:0 12px 6px}
+body.fs .bar{margin-top:6px;gap:6px 12px}
+body.fs #timeline{height:34px;margin-top:6px}
 input[type=url],input[type=search]{flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
 button,.btn,select{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:hover,.btn:hover{border-color:#3a4456}
@@ -73,21 +82,23 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .songs h3{font-size:14px;color:var(--mute);margin:12px 0 2px;font-weight:600}
 .songs li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .songs li span{flex:1;overflow-wrap:anywhere}
-.fuentes a{color:var(--r);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Piano <span>de luz</span><sup id="ver">v2.2.0</sup></h1>
+  <div class="top">
+    <h1>Piano <span>de luz</span><sup id="ver">v2.3.0</sup></h1>
+    <button type="button" id="fsBtn" title="Pantalla completa horizontal">⛶ Pantalla completa</button>
+  </div>
   <form class="load" id="loadForm">
-    <input type="url" id="url" placeholder="Pega un link de YouTube o de un archivo MIDI (.mid)" aria-label="Link de YouTube o del archivo MIDI">
-    <button type="submit" class="main">Cargar</button>
-    <label class="btn" for="file" style="color:var(--ink)">Abrir archivo</label>
+    <label class="btn" for="file" style="color:var(--ink)">📂 Abrir archivo</label>
     <input type="file" id="file" accept=".mid,.midi,audio/*,video/*" hidden>
+    <span id="fileName" class="small">Ningún archivo elegido</span>
+    <button type="submit" class="main" id="loadBtn" disabled>Cargar</button>
     <button type="button" id="demo">Canción de prueba</button>
   </form>
-  <div id="msg">Carga una canción para empezar: un link de YouTube, un archivo MIDI o un audio (mp3). También puedes arrastrar el archivo a la página.</div>
+  <div id="msg">Elige un archivo MIDI (.mid) con "Abrir archivo" y toca "Cargar". También puedes arrastrar el archivo a la página.</div>
 </header>
 
 <main>
@@ -204,39 +215,13 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <p class="small" id="info" style="margin:10px 0 0"></p>
     </section>
 
-    <section class="card">
-      <h2>Mis canciones</h2>
-      <button id="saveSong" disabled>Guardar la canción actual</button>
-      <ul class="songs" id="songList"></ul>
-      <p class="small" style="margin:8px 0 0">Se guardan en este navegador, así no tienes que volver a convertirlas.</p>
-    </section>
-
-    <section class="card" id="fuentes">
-      <h2>Dónde conseguir MIDIs</h2>
-      <form class="row" id="midiSearch" style="gap:8px;flex-wrap:wrap">
-        <input type="search" id="msq" placeholder="Canción o banda, ej: Let it be" aria-label="Canción a buscar" style="flex:1 1 200px">
-        <button type="submit" class="main">Buscar en MuseScore</button>
-        <button type="button" id="msqBit">Buscar en BitMidi</button>
-      </form>
-      <ul class="songs fuentes">
-        <li><span><a href="https://musescore.com/sheetmusic" target="_blank" rel="noopener">MuseScore</a> · <b>rock y pop clásicos</b> arreglados para piano. Agrega "piano" o "easy piano" a la búsqueda. Necesitas una cuenta gratis; algunas descargas son de pago.</span></li>
-        <li><span><a href="https://freemidi.org" target="_blank" rel="noopener">FreeMidi</a> · <b>rock y pop</b> por banda (Beatles, Queen, Elton John…). Tiene publicidad: usa el link de descarga del MIDI, no los botones grandes.</span></li>
-        <li><span><a href="https://bitmidi.com" target="_blank" rel="noopener">BitMidi</a> · <b>rock, pop</b> y mucho más, descarga directa. La calidad varía.</span></li>
-        <li><span><a href="https://www.midiworld.com" target="_blank" rel="noopener">MIDI World</a> · colección antigua de <b>pop y rock</b>, sin registro.</span></li>
-        <li><span><a href="http://www.piano-midi.de" target="_blank" rel="noopener">Classical Piano Midi</a> · <b>clásica</b> para piano, muy bien hecha, con las dos manos separadas.</span></li>
-        <li><span><a href="https://www.mutopiaproject.org" target="_blank" rel="noopener">Mutopia</a> · <b>clásica</b> de dominio público, sin publicidad.</span></li>
-      </ul>
-      <p class="small" style="margin:8px 0 0">Los MIDIs de rock y pop traen todos los instrumentos. Al abrirlos, la página deja la batería fuera y reparte el resto entre las dos manos. Si suena muy recargado, busca una versión "piano".</p>
-      <p class="small" style="margin:6px 0 0">Para descargar seguro: baja solo archivos .mid o .midi (pesan poco). Si se descarga un .exe, .dmg, .zip o .pkg, bórralo sin abrirlo. No aceptes notificaciones ni instales nada. Luego ábrelo con <b>Abrir archivo</b>.</p>
-    </section>
   </div>
 
   <div class="help">
     <p><b>Cómo se usa.</b> Las notas caen hacia el piano. Antes de que lleguen, un haz de luz baja por su carril y la tecla se va encendiendo de a poco, para que prepares la mano. Cuando la nota toca la línea, esa es la tecla que tienes que tocar.</p>
     <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si tocas una nota equivocada, la pantalla parpadea en rojo, se cuenta un desacierto y tienes que volver a tocar la nota (o el acorde completo). Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
     <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. Si dejas activado "subir la velocidad sola", cada intento que salga bien sube la velocidad un 10% hasta llegar al 100%.</p>
-    <p><b>¿De dónde saco canciones?</b> Pega un link de <b>YouTube</b>: la página muestra el video, graba su audio mientras suena y lo convierte en notas con inteligencia artificial (Basic Pitch, de Spotify, que funciona dentro de tu navegador). Funciona mejor con videos de <b>piano solo</b>, por ejemplo buscando "<i>nombre de la canción</i> piano". Con canciones con voz y batería salen más notas de sobra: usa "Solo la melodía". La conversión automática no es perfecta. Lo más exacto sigue siendo un archivo MIDI: busca "<i>nombre de la canción</i> midi piano" y pega el link del .mid o usa "Abrir archivo". También puedes abrir un audio (mp3) que tengas. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>
-  </div>
+    <p><b>¿De dónde saco canciones?</b> Lo más exacto es un archivo MIDI (.mid): búscalo en internet como "<i>nombre de la canción</i> midi piano", descárgalo y ábrelo con "Abrir archivo". También puedes abrir un audio (mp3) y la página intenta convertirlo en notas, aunque no siempre queda perfecto. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>  </div>
 </main>
 
 <script>
@@ -348,7 +333,6 @@ function setSong(s,title){
   $('info').textContent=s.info;
   loopOn=false; A=B=0; hist=[]; streak=0; playing=false; updLoopUI(); renderHist();
   rebuild(); seek(song.first-2); hideBanner(); updPlay();
-  $('saveSong').disabled=false;
   msg(`Lista: ${title}. ${notes.length} notas, ${song.measures.length-1} compases. Dale a Tocar o presiona espacio.`);
 }
 
@@ -769,11 +753,15 @@ async function loadUrl(raw){
     const name=decodeURIComponent(u.split('/').pop().split('?')[0]).replace(/\.(mid|midi)$/i,'')||'Canción';await loadBuffer(buf,name)}
   catch(e){msg('No pude descargar ese link. Algunos sitios no dejan que otra página baje sus archivos. Descarga el .mid y ábrelo con "Abrir archivo".',1)}
 }
-$('loadForm').onsubmit=e=>{e.preventDefault();loadUrl($('url').value)};
-$('file').onchange=async e=>{const f=e.target.files[0];if(f)await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.[a-z0-9]+$/i,''));e.target.value=''};
+let pickedFile=null;
+function pickFile(f){pickedFile=f||null;const n=$('fileName');n.textContent=f?'Elegiste: '+f.name:'Ningún archivo elegido';n.classList.toggle('sel',!!f);
+  $('loadBtn').disabled=!f;if(f){msg('Toca "Cargar" para abrir '+f.name+'.');$('loadBtn').focus()}}
+$('loadForm').onsubmit=async e=>{e.preventDefault();const f=pickedFile;if(!f)return;$('loadBtn').disabled=true;
+  try{await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.[a-z0-9]+$/i,''))}finally{$('loadBtn').disabled=!pickedFile}};
+$('file').onchange=e=>{const f=e.target.files[0];if(f)pickFile(f);e.target.value=''};
 $('demo').onclick=()=>setSong(demoSong(),'Oda a la alegría');
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.[a-z0-9]+$/i,''))});
+addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)pickFile(f)});
 
 /* ---------- YouTube / audio → notas (Basic Pitch) ---------- */
 function ytId(u){const m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);return m?m[1]:null}
@@ -897,30 +885,6 @@ function writeMidi(ns,bpm){
 }
 function download(bytes,fname){const u=URL.createObjectURL(new Blob([bytes],{type:'audio/midi'}));const a=document.createElement('a');a.href=u;a.download=fname;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 $('dlMidi').onclick=()=>{if(!song)return;download(writeMidi(notes,(raw&&raw.bpm)||120),(song.title||'cancion').replace(/[\\/:*?"<>|]/g,'')+'.mid')};
-/* Mis canciones (guardadas en este navegador) */
-const LS='pianoDeLuz.canciones';
-const getSongs=()=>{try{return JSON.parse(localStorage.getItem(LS))||[]}catch(e){return[]}};
-let repoSongs=[];
-fetch('canciones/index.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(a=>{repoSongs=Array.isArray(a)?a:[];renderSongs()}).catch(()=>{});
-function renderSongs(){const l=getSongs(),ul=$('songList');ul.innerHTML='';
-  if(repoSongs.length){const h=document.createElement('h3');h.textContent='Convertidas en alta calidad';ul.appendChild(h);
-    repoSongs.forEach(x=>{const li=document.createElement('li'),sp=document.createElement('span');sp.textContent=`${x.titulo} · ${x.version}`;
-      const o=document.createElement('button');o.textContent='Abrir';o.onclick=async()=>{try{const r=await fetch('canciones/'+encodeURIComponent(x.archivo));if(!r.ok)throw 0;
-        raw=x.tempo?{bpm:x.tempo}:null;await loadBuffer(await r.arrayBuffer(),`${x.titulo} (${x.version.split(':')[0].toLowerCase()})`)}catch(e){msg('No pude abrir esa canción.',1)}};
-      li.append(sp,o);ul.appendChild(li)});
-    const h2=document.createElement('h3');h2.textContent='Guardadas en este navegador';ul.appendChild(h2)}
-  if(!l.length){const li=document.createElement('li');li.innerHTML='<span class="small">Todavía no guardas canciones.</span>';ul.appendChild(li);return}
-  l.forEach((x,i)=>{const li=document.createElement('li'),sp=document.createElement('span');sp.textContent=x.title;
-    const o=document.createElement('button');o.textContent='Abrir';o.onclick=()=>{raw=x.bpm?{bpm:x.bpm}:null;
-      setSong({notes:x.n.map(([m,t,d,v,h])=>({midi:m,time:t,dur:d,vel:v,hand:h?'R':'L'})),measures:x.m,info:x.info||''},x.title);$('dlMidi').disabled=false};
-    const d=document.createElement('button');d.textContent='Borrar';d.onclick=()=>{const a=getSongs();a.splice(i,1);try{localStorage.setItem(LS,JSON.stringify(a))}catch(e){}renderSongs()};
-    li.append(sp,o,d);ul.appendChild(li)})}
-$('saveSong').onclick=()=>{if(!song)return;const r=v=>Math.round(v*1000)/1000;
-  const a=getSongs().filter(x=>x.title!==song.title);
-  a.unshift({title:song.title,bpm:(raw&&raw.bpm)||null,info:$('info').textContent,m:song.measures.map(r),n:notes.map(n=>[n.midi,r(n.time),r(n.dur),Math.round(n.vel*100)/100,n.hand==='R'?1:0])});
-  try{localStorage.setItem(LS,JSON.stringify(a));msg(`Guardada en Mis canciones: ${song.title}.`)}catch(e){msg('No pude guardarla: el navegador no tiene espacio o no permite guardar.',1)}
-  renderSongs()};
-renderSongs();
 /* ---------- Separar instrumentos en el navegador (HTDemucs 6 pistas, unblend) ---------- */
 const STEMS=[['vocals','Voz','melodía, mano derecha'],['piano','Piano','las dos manos'],['guitar','Guitarra','acordes en las dos manos'],
   ['bass','Bajo','mano izquierda'],['other','Otros instrumentos','teclados, cuerdas, vientos'],['drums','Batería','no tiene notas']];
@@ -1026,7 +990,7 @@ async function convertStems(){
     const end=Math.max(...all.map(n=>n.time+n.dur)),measures=[];for(let x=0;x<=end+beat*4;x+=beat*4)measures.push(x);
     raw={bpm:Math.round(60/beat)};$('dlMidi').disabled=false;
     setSong({notes:all,measures,info:`Convertido: ${names.join(', ')}. Tempo aproximado ${raw.bpm} pulsos por minuto.`},`${clipTitle} (${chosen.map(c=>c[1]).join(' + ')})`);
-    sepProgress(null,`Listo. La canción ya está en el piano: ${names.join(', ')}. Puedes guardarla en Mis canciones.`);
+    sepProgress(null,`Listo. La canción ya está en el piano: ${names.join(', ')}.`);
     $('stageWrap').scrollIntoView({behavior:'smooth',block:'start'});
   }catch(e){console.error(e);sepProgress(null,'No pude convertir: '+(e.message||e))}
   $('stemConv').disabled=false;
@@ -1034,14 +998,25 @@ async function convertStems(){
 $('sepBtn').onclick=separateClip;
 $('stemConv').onclick=convertStems;
 $('convAll').onclick=()=>{if(clipBytes)transcribeBuffer(clipBytes.slice(0),clipTitle)};
-$('midiSearch').onsubmit=e=>{e.preventDefault();const q=$('msq').value.trim();window.open('https://musescore.com/sheetmusic?text='+encodeURIComponent(q?q+' piano':'piano'),'_blank','noopener')};
-$('msqBit').onclick=()=>{const q=$('msq').value.trim();window.open(q?'https://bitmidi.com/search?q='+encodeURIComponent(q):'https://bitmidi.com','_blank','noopener')};
+/* Pantalla completa horizontal */
+function fitFs(){const st=$('stage');if(!document.body.classList.contains('fs')){st.style.height='';return}
+  const other=document.body.scrollHeight-st.offsetHeight;st.style.height=Math.max(150,innerHeight-other-2)+'px'}
+function setFs(on){document.body.classList.toggle('fs',on);$('fsBtn').textContent=on?'✕ Salir':'⛶ Pantalla completa';fitFs();requestAnimationFrame(fitFs)}
+$('fsBtn').onclick=async()=>{const el=document.documentElement,on=document.body.classList.contains('fs');
+  if(on){if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});
+    try{screen.orientation.unlock()}catch(e){}setFs(false);return}
+  setFs(true);
+  try{await (el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'})}catch(e){}
+  try{await screen.orientation.lock('landscape')}catch(e){}
+  fitFs();setTimeout(fitFs,300)};
+for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&document.body.classList.contains('fs')&&(document.fullscreenEnabled||document.webkitFullscreenEnabled))setFs(false);else fitFs()});
+addEventListener('resize',fitFs);
 window.__pdlTest={prepareClip,renderStems,convertStems,setStems:s=>{stemRes=s}};
 window.__pdl={get notes(){return notes}};
 
 renderHist();
 const qs=new URLSearchParams(location.search).get('cancion')||new URLSearchParams(location.search).get('song');
-if(qs){$('url').value=qs;loadUrl(qs)}
+if(qs)loadUrl(qs)
 requestAnimationFrame(frame);
 }
 </script>
