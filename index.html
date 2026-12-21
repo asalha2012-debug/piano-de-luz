@@ -89,7 +89,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.4.1</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.5.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -146,7 +146,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   </section>
   <div id="stageWrap">
     <canvas id="stage"></canvas>
-    <div id="fsCtl"><button id="fsPlay" title="Tocar o pausar">▶</button><button id="fsExit" title="Salir de pantalla completa">✕</button></div>
+    <div id="fsCtl"><button id="fsView" title="Cambiar vista: luces o partitura">🎼</button><button id="fsPlay" title="Tocar o pausar">▶</button><button id="fsExit" title="Salir de pantalla completa">✕</button></div>
     <div id="banner"><b id="bTitle"></b><div id="bText" class="small"></div><div class="row" id="bBtns"></div></div>
   </div>
   <canvas id="timeline" aria-label="Línea de tiempo: haz clic para saltar, arrastra para marcar una parte a repetir"></canvas>
@@ -165,6 +165,10 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <button data-v="L"><span class="legend" style="background:var(--l)"></span> Izquierda</button>
       <button data-v="both" class="sel">Ambas</button>
       <button data-v="R"><span class="legend" style="background:var(--r)"></span> Derecha</button>
+    </div>
+    <div class="seg" id="viewSeg" role="group" aria-label="Vista">
+      <button data-v="lights">✨ Luces</button>
+      <button data-v="score">🎼 Partitura</button>
     </div>
     <label>Velocidad <input type="range" id="speed" min="25" max="150" step="5" value="100"> <b id="speedV" style="color:var(--ink);width:44px">100%</b></label>
   </div>
@@ -605,7 +609,17 @@ function draw(now){
   g.fillStyle='#07090d';g.fillRect(0,0,W,H);
   if(!song){g.fillStyle='#9aa4b5';g.font='600 18px Figtree,sans-serif';g.textAlign='center';
     g.fillText('Carga un MIDI o prueba la canción de prueba',W/2,H/2);return}
-  const{K,ww}=keyLayout(W), kbH=Math.round(Math.min(160,Math.max(80,ww*5.2))), hitY=H-kbH, pps=hitY/LOOK;
+  const{K,ww}=keyLayout(W), kbH=Math.round(Math.min(160,Math.max(80,ww*5.2))*(view==='score'?0.75:1)), hitY=H-kbH, pps=hitY/LOOK;
+  const act=new Array(128).fill(null),ant=new Float32Array(128),antH=new Array(128);
+  const vis=[];
+  for(let i=lowerBound(t-8);i<notes.length;i++){const n=notes[i];if(n.time>t+LOOK)break;
+    if(n.time+n.dur<t-0.05||!K[n.midi])continue;vis.push(n);
+    const dt=n.time-t, p=practiced(n), reg=inRegion(n);
+    if(dt<=0&&n.time+n.dur>t&&reg)act[n.midi]=n.hand;
+    if(dt>0&&dt<LOOK&&reg&&p){const c=1-dt/LOOK;if(c>ant[n.midi]){ant[n.midi]=c;antH[n.midi]=n.hand}}
+  }
+  if(view==='score')drawScore(W,hitY,now);
+  else{
   // carriles de Do
   g.fillStyle='rgba(255,255,255,0.035)';
   for(let m=lo;m<=hi;m++)if(m%12===0){g.fillRect(K[m].x,0,1,hitY)}
@@ -617,19 +631,12 @@ function draw(now){
   if(loopOn){const ya=hitY-(A-t)*pps,yb=hitY-(B-t)*pps;
     g.fillStyle='rgba(255,210,79,0.05)';g.fillRect(0,Math.max(0,yb),W,Math.min(hitY,ya)-Math.max(0,yb));
     g.fillStyle='rgba(255,210,79,0.6)';[ya,yb].forEach(y=>{if(y>0&&y<hitY)g.fillRect(0,y,W,2)})}
-  const act=new Array(128).fill(null),ant=new Float32Array(128),antH=new Array(128);
   g.save();g.beginPath();g.rect(0,0,W,hitY);g.clip();
-  const vis=[];
-  for(let i=lowerBound(t-8);i<notes.length;i++){const n=notes[i];if(n.time>t+LOOK)break;
-    if(n.time+n.dur<t-0.05||!K[n.midi])continue;vis.push(n);
-    const dt=n.time-t, p=practiced(n), reg=inRegion(n);
-    if(dt<=0&&n.time+n.dur>t&&reg)act[n.midi]=n.hand;
-    if(dt>0&&dt<LOOK&&reg&&p){const c=1-dt/LOOK;if(c>ant[n.midi]){ant[n.midi]=c;antH[n.midi]=n.hand}
+  for(const n of vis){const dt=n.time-t;if(!(dt>0&&dt<LOOK&&inRegion(n)&&practiced(n)))continue;const c=1-dt/LOOK;
       // haz de luz previo
       const k=K[n.midi],y1=hitY-dt*pps,col=COL[n.hand],gr=g.createLinearGradient(0,y1,0,hitY);
       gr.addColorStop(0,alpha(col,0.05+0.1*c));gr.addColorStop(1,alpha(col,0.2+0.5*c**1.5));
       g.fillStyle=gr;g.fillRect(k.x+k.w*0.1,y1,k.w*0.8,hitY-y1)}
-  }
   for(const n of vis){const k=K[n.midi],dt=n.time-t,y1=hitY-dt*pps,h=Math.max(6,n.dur*pps-2),y0=y1-h;
     const p=practiced(n),reg=inRegion(n),a=!reg?0.16:p?1:0.4,col=n.hit?COL.ok:COL[n.hand];
     g.globalAlpha=a;
@@ -647,6 +654,7 @@ function draw(now){
   // línea de golpe
   const lg=g.createLinearGradient(0,hitY-10,0,hitY);lg.addColorStop(0,'rgba(255,255,255,0)');lg.addColorStop(1,'rgba(255,255,255,0.25)');
   g.fillStyle=lg;g.fillRect(0,hitY-10,W,10);g.fillStyle='#ffd24f';g.fillRect(0,hitY-2,W,2);
+  }
   // teclado
   const user=new Set([...heldKb,...heldMidi]);if(mic)for(let m=lo;m<=hi;m++)if(mic.pres[m])user.add(m);
   const expSet=new Set();for(const n of vis)if(n.time<=t+0.3&&n.time+n.dur>t-0.2)expSet.add(n.midi);
@@ -672,6 +680,64 @@ function draw(now){
   if(playing&&mode==='wait'&&wrong>0){g.font='700 15px Figtree,sans-serif';g.textAlign='right';g.fillStyle=COL.bad;g.fillText('Desaciertos: '+wrong,W-14,30)}
   if(now-badT<450){g.fillStyle=`rgba(255,77,94,${0.18*(1-(now-badT)/450)})`;g.fillRect(0,0,W,hitY)}
   if(t<startBound()&&playing){const s=Math.ceil((startBound()-t)/speed);if(s>0&&s<=3){g.font='800 64px Figtree,sans-serif';g.textAlign='center';g.fillStyle='rgba(255,255,255,0.15)';g.fillText(s,W/2,hitY/2)}}
+}
+/* ---------- Vista partitura: pentagrama doble que avanza ---------- */
+const STEP=[0,0,1,1,2,3,3,4,4,5,5,6],SHARP=[0,1,0,1,0,0,1,0,1,0,1,0];
+let clefOk=null;
+function drawScore(W,H,now){
+  const sp=Math.max(7,Math.min(16,H/21)),xP=Math.round(Math.min(W*0.28,170+sp*2)),pxs=Math.max(90,Math.min(220,(W-xP)/5.5));
+  const mid=H/2,tTop=mid-2.6*sp-4*sp,bTop=mid+2.6*sp;          // línea superior de cada pentagrama
+  const yOf=(d,tr)=>tr?tTop+(45-d)*sp/2:bTop+(33-d)*sp/2;        // d = escalón diatónico (Do central = 35)
+  const X=tm=>xP+(tm-t)*pxs, t0=t-xP/pxs, t1=t+(W-xP)/pxs;
+  // región repetida
+  if(loopOn){const xa=X(A),xb=X(B);g.fillStyle='rgba(255,210,79,0.06)';g.fillRect(Math.max(0,xa),0,Math.min(W,xb)-Math.max(0,xa),H);
+    g.fillStyle='rgba(255,210,79,0.6)';[xa,xb].forEach(x=>{if(x>0&&x<W)g.fillRect(x,0,2,H)})}
+  // líneas
+  g.fillStyle='rgba(220,226,236,0.45)';
+  for(let i=0;i<5;i++){g.fillRect(0,Math.round(tTop+i*sp),W,1);g.fillRect(0,Math.round(bTop+i*sp),W,1)}
+  // compases
+  g.font='12px Figtree,sans-serif';g.textAlign='left';
+  song.measures.forEach((mt,i)=>{const x=X(mt);if(x<-2||x>W)return;g.fillStyle='rgba(220,226,236,0.4)';g.fillRect(Math.round(x),tTop,1,bTop+4*sp-tTop);
+    g.fillStyle='rgba(255,255,255,0.35)';g.fillText(i+1,x+3,tTop-6)});
+  // notas
+  const hw=sp*0.68,hh=sp*0.5;
+  g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
+  for(let i=lowerBound(t0-8);i<notes.length;i++){const n=notes[i];if(n.time>t1)break;if(n.time+n.dur<t0)continue;
+    const pc=n.midi%12,d=Math.floor(n.midi/12)*7+STEP[pc];let tr=n.hand!=='L';if(tr&&d<28)tr=false;else if(!tr&&d>42)tr=true;
+    const y=yOf(d,tr),x=X(n.time),p=practiced(n),reg=inRegion(n),dt=n.time-t,on=dt<=0&&n.time+n.dur>t;
+    const col=n.hit?COL.ok:COL[n.hand];
+    let a=!reg?0.18:!p?0.38:dt>0?0.55+0.45*Math.max(0,1-dt/LOOK):on?1:0.45;
+    // líneas adicionales
+    g.fillStyle='rgba(220,226,236,0.45)';
+    const top=tr?45:33,bot=tr?37:25;
+    for(let L=top+2;L<=d;L+=2)g.fillRect(x-hw-4,Math.round(yOf(L,tr)),hw*2+8,1);
+    for(let L=bot-2;L>=d;L-=2)g.fillRect(x-hw-4,Math.round(yOf(L,tr)),hw*2+8,1);
+    g.globalAlpha=a;
+    // duración
+    g.fillStyle=alpha(col,on?0.45:0.16);rr(x,y-hh*0.3,Math.max(0,Math.min(n.dur,2.5)*pxs-2),hh*0.6,3);g.fill();
+    // luz previa
+    if(p&&reg&&dt>0&&dt<LOOK){const c=1-dt/LOOK;g.shadowColor=col;g.shadowBlur=4+14*c**2}
+    if(on&&p&&reg){g.shadowColor=col;g.shadowBlur=24}
+    g.beginPath();g.ellipse(x,y,hw*(on?1.15:1),hh*(on?1.15:1),-0.35,0,Math.PI*2);g.fillStyle=col;g.fill();g.shadowBlur=0;
+    if(n.miss){g.lineWidth=2;g.strokeStyle=COL.bad;g.stroke()}
+    if(SHARP[pc]){g.fillStyle=col;g.font=`700 ${Math.round(sp*1.5)}px Figtree,sans-serif`;g.textAlign='right';g.fillText('♯',x-hw-2,y+sp*0.5)}
+    if($('names').checked&&sp>=9){g.fillStyle=alpha(col,0.9);g.font=`600 ${Math.round(sp*0.85)}px Figtree,sans-serif`;g.textAlign='center';
+      const below=tr?d<41:d<29;g.fillText(NAMES[pc],x,below?Math.max(y+sp*1.6,(tr?tTop+4*sp:bTop+4*sp)+sp*1.2):Math.min(y-sp*1.1,(tr?tTop:bTop)-sp*0.5))}
+    g.globalAlpha=1}
+  g.restore();
+  // panel de claves a la izquierda
+  const cw=sp*3.4,gr=g.createLinearGradient(0,0,cw+24,0);gr.addColorStop(0,'#07090d');gr.addColorStop(0.75,'#07090d');gr.addColorStop(1,'rgba(7,9,13,0)');
+  g.fillStyle=gr;g.fillRect(0,0,cw+24,H);
+  g.fillStyle='rgba(220,226,236,0.45)';for(let i=0;i<5;i++){g.fillRect(0,Math.round(tTop+i*sp),cw+24,1);g.fillRect(0,Math.round(bTop+i*sp),cw+24,1)}
+  g.fillRect(6,tTop,2,bTop+4*sp-tTop);
+  if(clefOk===null){g.font='40px serif';const a=g.measureText('\u{1D11E}').width,b=g.measureText('\u{10FFFD}').width;clefOk=a>0&&Math.abs(a-b)>0.5}
+  g.fillStyle='#e6eaf1';g.textAlign='left';
+  if(clefOk){g.font=`${Math.round(sp*6.2)}px serif`;g.fillText('\u{1D11E}',12,tTop+sp*4.6);g.font=`${Math.round(sp*3.6)}px serif`;g.fillText('\u{1D122}',12,bTop+sp*2.9)}
+  else{g.font=`700 ${Math.round(sp*1.1)}px Figtree,sans-serif`;g.fillText('Sol',12,tTop+sp*2.4);g.fillText('Fa',12,bTop+sp*2.4)}
+  // línea de lectura
+  const pulse=playing&&mode==='wait'&&waiting?0.55+0.45*Math.sin(now/140):1;
+  const lg=g.createLinearGradient(xP-14,0,xP,0);lg.addColorStop(0,'rgba(255,210,79,0)');lg.addColorStop(1,`rgba(255,210,79,${0.25*pulse})`);
+  g.fillStyle=lg;g.fillRect(xP-14,0,14,H);g.fillStyle=`rgba(255,210,79,${pulse})`;g.fillRect(xP-1,0,2,H);
 }
 function drawTimeline(){
   const[W,H]=fit(tl,tg);tg.clearRect(0,0,W,H);if(!song)return;
@@ -710,6 +776,11 @@ $('play').onclick=togglePlay;
 $('restart').onclick=()=>{if(!song)return;hideBanner();seek(loopOn?A-lead():song.first-lead())};
 function segInit(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   [...$(id).children].forEach(x=>x.classList.toggle('sel',x===b));fn(b.dataset.v)})}
+let view=localStorage.getItem('pianoDeLuz.vista')==='score'?'score':'lights';
+function setView(v){view=v;try{localStorage.setItem('pianoDeLuz.vista',v)}catch(e){}
+  [...$('viewSeg').children].forEach(x=>x.classList.toggle('sel',x.dataset.v===v));$('fsView').textContent=v==='score'?'✨':'🎼'}
+segInit('viewSeg',setView);setView(view);
+$('fsView').onclick=()=>setView(view==='score'?'lights':'score');
 segInit('modeSeg',v=>{mode=v;rebuild();if(song)seek(t);hideBanner()});
 segInit('handSeg',v=>{hand=v;rebuild();if(song)seek(t)});
 function setSpeed(v){speed=v;$('speed').value=Math.round(v*100);$('speedV').textContent=Math.round(v*100)+'%'}
