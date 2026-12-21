@@ -89,7 +89,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.5.2</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.6.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -184,7 +184,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <div class="row" style="gap:14px">
         <label>Seguidas para dominarla <input type="number" id="need" min="1" max="20" value="3"></label>
         <label>Precisión mínima <input type="number" id="minAcc" min="50" max="100" step="5" value="90">%</label>
-        <label><input type="checkbox" id="auto" checked> Subir la velocidad sola</label>
+        <label><input type="checkbox" id="drillOn" checked> Repaso automático en Esperarme</label>
       </div>
       <div class="chips" id="hist"></div>
       <div class="row" style="gap:20px">
@@ -226,7 +226,8 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   <div class="help">
     <p><b>Cómo se usa.</b> Las notas caen hacia el piano. Antes de que lleguen, un haz de luz baja por su carril y la tecla se va encendiendo de a poco, para que prepares la mano. Cuando la nota toca la línea, esa es la tecla que tienes que tocar.</p>
     <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si tocas una nota equivocada, la pantalla parpadea en rojo, se cuenta un desacierto y tienes que volver a tocar la nota (o el acorde completo). Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
-    <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. Si dejas activado "subir la velocidad sola", cada intento que salga bien sube la velocidad un 10% hasta llegar al 100%.</p>
+    <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. La velocidad nunca cambia sola.</p>
+    <p><b>Repaso automático (Esperarme):</b> si fallas 2 veces en el mismo compás (nota equivocada o quedarte más de 1,5 segundos en una nota), o vuelves a fallar un compás donde ya habías fallado antes, al terminar ese compás la página repite ese compás y el anterior hasta que te salgan 3 veces seguidas sin errores (o las que elijas en "Seguidas para dominarla"). Luego vuelve sola a la canción, un compás antes de donde fallaste.</p>
     <p><b>¿De dónde saco canciones?</b> Lo más exacto es un archivo MIDI (.mid): búscalo en internet como "<i>nombre de la canción</i> midi piano", descárgalo y ábrelo con "Abrir archivo". También puedes abrir un audio (mp3) y la página intenta convertirlo en notas, aunque no siempre queda perfecto. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>  </div>
 </main>
 
@@ -328,6 +329,7 @@ function demoSong(){
 }
 
 function setSong(s,title){
+  curPass=new Map();everFailed=new Set();pendingDrill=null;drill=null;
   notes=s.notes.sort((a,b)=>a.time-b.time||a.midi-b.midi);
   times=notes.map(n=>n.time);
   const mn=Math.min(...notes.map(n=>n.midi)), mx=Math.max(...notes.map(n=>n.midi));
@@ -354,6 +356,7 @@ function rebuild(){
 }
 function lowerBound(x){let a=0,b=times.length;while(a<b){const m=(a+b)>>1;if(times[m]<x)a=m+1;else b=m}return a}
 function seek(s){
+  if(!loopOn){for(const m of curPass.keys())everFailed.add(m);curPass.clear();pendingDrill=null}
   t=s; passStart=s; wrong=0; waiting=false; stopAll();
   for(const n of notes){const after=n.time>=s-0.001; n.hit=false; n.miss=false; n.judged=!after; n.sched=!after}
   for(const c of chords){c.done=c.time<s-0.001; c.wrong=false; c.clean=false; c.pend=0}
@@ -415,13 +418,13 @@ function noteOn(m,src){
       const n=c.notes.find(x=>x.midi===m);
       if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit))completeChord(c)}return}
       if(src==='mic'||prevChord.has(m))return;
-      c.wrong=true;wrong++;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=nowMs;return}
+      c.wrong=true;wrong++;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=nowMs;addFail(c.time);return}
     if(src==='mic'&&nowMs-waitStart<120)return;
     const n=c.notes.find(x=>x.midi===m);
     if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit)){if(src==='mic')c.pend=nowMs;else completeChord(c)}}return}
     if(src==='mic')return; // con micrófono los errores se deciden en micJudge (más seguro)
     // nota equivocada: cuenta como desacierto y NO avanza; hay que volver a tocar la nota (o el acorde) completo
-    c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=performance.now()
+    c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=performance.now();addFail(c.time)
   }else{
     const win=0.2*speed+0.06; let best=null,bd=1e9;
     for(let i=lowerBound(t-win);i<notes.length&&notes[i].time<=t+win;i++){const n=notes[i];
@@ -431,9 +434,29 @@ function noteOn(m,src){
   }
 }
 let prevChord=new Set(),lastDone=0;
+/* ---------- Repaso automático: errores consistentes por compás ---------- */
+let curPass=new Map(),everFailed=new Set(),pendingDrill=null,drill=null,toast=null;
+function measureAt(x){const ms=song.measures;let i=0;for(let k=0;k<ms.length;k++)if(ms[k]<=x+0.001)i=k;return i}
+function addFail(time){
+  if(!song||mode!=='wait'||loopOn||!$('drillOn').checked)return;
+  const mi=measureAt(time),n=(curPass.get(mi)||0)+1;curPass.set(mi,n);
+  if((n>=2||everFailed.has(mi))&&(pendingDrill===null||mi<pendingDrill))pendingDrill=mi;
+}
+function showToast(text,ms){toast={text,until:performance.now()+(ms||2200)}}
+function startDrill(mi){
+  const ms=song.measures,a=ms[Math.max(0,mi-1)],b=ms[Math.min(ms.length-1,mi+1)];
+  pendingDrill=null;curPass.delete(mi);everFailed.delete(mi);
+  if(!(b>a))return;
+  setLoop(a,b);drill={mi,resume:a};playing=true;updPlay();
+  const m1=Math.max(0,mi-1)+1,m2=mi+1;showToast(m1===m2?`Repasemos el compás ${m2}`:`Repasemos los compases ${m1}–${m2}`,2600);
+}
+function endDrill(ok){const d=drill;drill=null;if(!d)return;
+  loopOn=false;hist=[];streak=0;renderHist();updLoopUI();
+  if(ok){showToast('¡Dominado! Seguimos con la canción',2200);seek(d.resume-lead());playing=true;updPlay()}}
 function completeChord(c){prevChord=new Set(c.notes.map(n=>n.midi));
   const waited=waiting?(performance.now()-waitStart)/1000:0;
   c.done=true; c.clean=!c.wrong&&waited<1.5; waiting=false; cIdx++; lastDone=performance.now();
+  if(waited>=1.5)addFail(c.time);
 }
 const KEYS={z:0,s:1,x:2,d:3,c:4,v:5,g:6,b:7,h:8,n:9,j:10,m:11,',':12,q:12,2:13,w:14,3:15,e:16,r:17,5:18,t:19,6:20,y:21,7:22,u:23,i:24,9:25,o:26,0:27,p:28};
 addEventListener('keydown',e=>{
@@ -542,7 +565,7 @@ function micJudge(now,rms,heard){
   const rel=ex.some(e=>[0,12,19,24,28,31,36,-12].includes(D-e));
   const ct=ctx.currentTime,echo=ct<synthUntil[D]||[12,19,24].some(dd=>D-dd>=0&&ct<synthUntil[D-dd]);
   if(rel||prevChord.has(D)||echo)return;
-  c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(D,COL.bad);badT=now;
+  c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(D,COL.bad);badT=now;addFail(c.time);
   $('lastWrong').textContent=`Marqué error porque oí ${nname(D)} y esperaba ${ex.map(nname).join(' + ')}.`;
 }
 function updInStatus(){
@@ -559,7 +582,9 @@ function frame(now){
     curV=speed;
     if(mode==='wait'){const c0=currentChord();if(c0&&c0.pend&&waiting&&now-c0.pend>=120){c0.notes.forEach(x=>x.judged=true);completeChord(c0)}}
     if(mode==='wait'){const c=currentChord(); if(c){curV=Math.max(speed,(c.time-t)/0.45);nt=t+dt*curV; if(nt>=c.time){nt=c.time;if(!waiting){waiting=true;waitStart=now}}}}
-    t=nt; scheduleAudio();
+    t=nt;
+    if(pendingDrill!==null&&mode==='wait'&&!loopOn){const ms=song.measures,e=ms[pendingDrill+1];if(e===undefined||t>=e-0.001)startDrill(pendingDrill)}
+    scheduleAudio();
     if(mode==='real'){const win=0.2*speed+0.06;
       for(let i=lowerBound(t-win-1);i<notes.length&&notes[i].time<t-win;i++){const n=notes[i];
         if(!n.judged&&practiced(n)&&inRegion(n)){n.judged=true;n.miss=true;flashKey(n.midi,COL.bad)}}}
@@ -579,13 +604,12 @@ function passScore(){
 function endPass(){
   const acc=passScore(), valid=acc!==null&&passStart<=startBound()+0.01;
   const need=+$('need').value||3, min=(+$('minAcc').value||90)/100;
+  if(!loopOn&&pendingDrill!==null&&mode==='wait'){startDrill(pendingDrill);return}
   if(loopOn){
-    if(valid){const good=acc>=min; hist.push({acc,speed,good});
-      if(good){
-        if($('auto').checked&&speed<1){setSpeed(Math.min(1,Math.round((speed+0.1)*20)/20));streak=0}
-        else streak++;
-      }else streak=0;
+    if(valid){const good=drill?acc>=0.999:acc>=min; hist.push({acc,speed,good});
+      if(good)streak++;else streak=0;
       renderHist();
+      if(drill&&streak>=need){endDrill(true);return}
       if(streak>=need){playing=false;updPlay();stopAll();
         showBanner('¡Parte dominada!',`Te salió bien ${need} veces seguidas a ${Math.round(speed*100)}%.`,[['Siguiente parte →',nextSection],['Seguir repitiendo',()=>{streak=0;renderHist();hideBanner();seek(A-lead());playing=true;updPlay()}]]);
         seek(A-lead());return}
@@ -684,6 +708,9 @@ function draw(now){
   if(playing&&mode==='wait'&&waiting){const c=currentChord();if(c){const txt='Toca: '+c.notes.filter(n=>!n.hit).map(n=>nname(n.midi)).join(' + ');
     g.font='700 18px Figtree,sans-serif';g.textAlign='center';const tw=g.measureText(txt).width+28;
     g.fillStyle='rgba(10,14,20,0.85)';rr(W/2-tw/2,14,tw,36,10);g.fill();g.fillStyle='#ffd24f';g.fillText(txt,W/2,38)}}
+  if(toast&&now<toast.until){const a=Math.min(1,(toast.until-now)/400);g.globalAlpha=a;g.font='700 17px Figtree,sans-serif';g.textAlign='center';
+    const tw=g.measureText(toast.text).width+32,ty=playing&&mode==='wait'&&waiting?62:14;g.fillStyle='rgba(10,14,20,0.9)';rr(W/2-tw/2,ty,tw,36,10);g.fill();
+    g.lineWidth=1.5;g.strokeStyle='#ffd24f';g.stroke();g.fillStyle='#fff';g.fillText(toast.text,W/2,ty+24);g.globalAlpha=1}
   if(playing&&mode==='wait'&&wrong>0){g.font='700 15px Figtree,sans-serif';g.textAlign='right';g.fillStyle=COL.bad;g.fillText('Desaciertos: '+wrong,W-14,30)}
   if(now-badT<450){g.fillStyle=`rgba(255,77,94,${0.18*(1-(now-badT)/450)})`;g.fillRect(0,0,W,hitY)}
   if(t<startBound()&&playing){const s=Math.ceil((startBound()-t)/speed);if(s>0&&s<=3){g.font='800 64px Figtree,sans-serif';g.textAlign='center';g.fillStyle='rgba(255,255,255,0.15)';g.fillText(s,W/2,hitY/2)}}
@@ -769,7 +796,7 @@ tl.addEventListener('pointerup',e=>{if(!sel)return;const s=sel;sel=null;
   let a=snap(Math.min(s.a,s.b),false),b=snap(Math.max(s.a,s.b),true);if(b<=a)b=a+(song.measures[1]-song.measures[0]);
   setLoop(a,b)});
 
-function setLoop(a,b){A=a;B=Math.min(b,song.measures[song.measures.length-1]);loopOn=true;hist=[];streak=0;renderHist();updLoopUI();hideBanner();seek(A-lead())}
+function setLoop(a,b){drill=null;A=a;B=Math.min(b,song.measures[song.measures.length-1]);loopOn=true;hist=[];streak=0;renderHist();updLoopUI();hideBanner();seek(A-lead())}
 function setLoopAt(s){const ms=song.measures;let i=0;for(let k=0;k<ms.length;k++)if(ms[k]<=s+0.01)i=k;setLoop(ms[i],ms[Math.min(ms.length-1,i+2)])}
 function nextSection(){const len=B-A;if(B>=song.dur-0.01){hideBanner();msg('Esa era la última parte. Prueba ahora la canción completa sin repetir.');loopOn=false;updLoopUI();seek(song.first-lead());return}
   const a=B,b=snap(Math.min(song.dur+0.001,B+len),true);setLoop(a,b>a?b:a+len);playing=true;updPlay()}
@@ -792,7 +819,7 @@ segInit('modeSeg',v=>{mode=v;rebuild();if(song)seek(t);hideBanner()});
 segInit('handSeg',v=>{hand=v;rebuild();if(song)seek(t)});
 function setSpeed(v){speed=v;$('speed').value=Math.round(v*100);$('speedV').textContent=Math.round(v*100)+'%'}
 $('speed').oninput=e=>setSpeed(e.target.value/100);
-$('loopBtn').onclick=()=>{if(!song)return;if(loopOn){loopOn=false;updLoopUI();seek(t)}else setLoopAt(Math.max(t,song.first))};
+$('loopBtn').onclick=()=>{if(!song)return;if(loopOn){drill=null;loopOn=false;updLoopUI();seek(t)}else setLoopAt(Math.max(t,song.first))};
 $('nextSec').onclick=nextSection;
 $('swap').onclick=()=>{if(!song)return;notes.forEach(n=>n.hand=n.hand==='R'?'L':'R');rebuild();seek(t)};
 function updLoopUI(){$('loopBtn').textContent=loopOn?`Repitiendo compases ${song.measures.indexOf(A)+1}–${song.measures.indexOf(B)}`:'Repetir parte: no';
