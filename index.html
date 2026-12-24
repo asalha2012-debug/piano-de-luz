@@ -73,6 +73,25 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .prog i{display:block;height:100%;width:0;background:var(--r);transition:width .2s}
 #recTime{font-variant-numeric:tabular-nums;color:var(--bad);font-weight:700}
 .sub{font-size:16px;margin:16px 0 8px}
+#chordView{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:14px 18px 30px}
+#chordView[hidden]{display:none}
+.cvTop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.cvTop h2{margin:0;font-size:20px;flex:1;min-width:150px}
+.cvNow{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:14px}
+.cvName{font-size:44px;font-weight:800;line-height:1.05;color:var(--r)}
+.cvName.ok{color:var(--ok)}
+.cvStatus{font-size:17px;min-height:1.5em;margin:10px 0}
+#cvKb{display:block;width:100%;height:clamp(140px,28vh,240px);border-radius:12px;touch-action:none}
+.cvChips{display:flex;flex-wrap:wrap;gap:8px}
+.cvc{min-height:36px;padding:4px 12px;font-weight:700;font-size:15px}
+.cvc small{color:var(--mute);font-weight:500}
+.cvc.ok{background:#173a26;border-color:var(--ok);color:var(--ok)}
+.cvc.sel{outline:2px solid var(--acc);outline-offset:1px}
+.cvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.cvCell{border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--panel)}
+.cvCell>small{width:100%;color:var(--mute);font-size:12px}
+.cvCell.ok{border-color:var(--ok)}
+.cvCell .cvc{min-height:30px;padding:2px 8px;font-size:14px}
 #stemBox{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
 #stemBox audio{width:100%;max-width:520px}
 .stems{list-style:none;margin:0 0 12px;padding:0}
@@ -89,7 +108,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.7.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.8.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -153,8 +172,9 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 
   <div class="bar">
     <div class="row">
-      <button id="play" class="main" style="min-width:110px">▶ Tocar</button>
-      <button id="restart" title="Volver al inicio">⟲ Inicio</button>
+      <button id="play" class="main" style="min-width:110px">▶ Iniciar</button>
+      <button id="restart" title="Volver al inicio (o al inicio de la parte que se repite)">⟲ Reiniciar</button>
+      <button id="chordsBtn" title="Ver y practicar los acordes de la canción">🎹 Acordes</button>
     </div>
     <div class="seg" id="modeSeg" role="group" aria-label="Modo">
       <button data-v="listen">Escuchar</button>
@@ -230,6 +250,25 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
     <p><b>Esperarme con Rep:</b> además, repaso automático: si fallas 2 veces en el mismo compás (nota equivocada o quedarte más de 1,5 segundos en una nota), o vuelves a fallar un compás donde ya habías fallado antes, al terminar ese compás la página repite ese compás y el anterior hasta que te salgan 2 veces seguidas sin errores (o las que elijas en "Seguidas para dominarla"). Luego vuelve sola a la canción, un compás antes de donde fallaste.</p>
     <p><b>¿De dónde saco canciones?</b> Lo más exacto es un archivo MIDI (.mid): búscalo en internet como "<i>nombre de la canción</i> midi piano", descárgalo y ábrelo con "Abrir archivo". También puedes abrir un audio (mp3) y la página intenta convertirlo en notas, aunque no siempre queda perfecto. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>  </div>
 </main>
+
+<div id="chordView" hidden>
+  <div class="cvTop">
+    <button id="cvBack">← Volver</button>
+    <h2>Acordes de la canción</h2>
+    <span id="cvProg" class="small"></span>
+  </div>
+  <div class="cvNow">
+    <div><div id="cvName" class="cvName">—</div><div id="cvLetter" class="small"></div></div>
+    <div class="row"><button id="cvListen">🔊 Escuchar</button><button id="cvNext" class="main">Siguiente acorde →</button></div>
+  </div>
+  <p id="cvStatus" class="cvStatus"></p>
+  <canvas id="cvKb" aria-label="Piano para practicar el acorde"></canvas>
+  <h3 class="sub">Acordes que tiene la canción</h3>
+  <div id="cvChips" class="cvChips"></div>
+  <h3 class="sub">Mapa por compás</h3>
+  <div id="cvGrid" class="cvGrid"></div>
+  <p class="small" style="margin-top:14px">Toca el acorde con tu piano, con el teclado del computador o tocando las teclas de la pantalla (con varios dedos). Vale en cualquier posición o inversión. Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también todos los compases donde aparece. Los acordes son una estimación hecha a partir de las notas del MIDI. <button id="cvReset" style="min-height:32px;padding:4px 10px;font-size:13px">Borrar avance</button></p>
+</div>
 
 <script>
 {
@@ -341,7 +380,7 @@ function setSong(s,title){
   $('info').textContent=s.info;
   loopOn=false; A=B=0; hist=[]; streak=0; playing=false; updLoopUI(); renderHist();
   rebuild(); seek(song.first-2); hideBanner(); updPlay();
-  msg(`Lista: ${title}. ${notes.length} notas, ${song.measures.length-1} compases. Dale a Tocar o presiona espacio.`);
+  msg(`Lista: ${title}. ${notes.length} notas, ${song.measures.length-1} compases. Dale a Iniciar o presiona espacio.`);
 }
 
 /* ---------- Estado de práctica ---------- */
@@ -461,7 +500,8 @@ function completeChord(c){prevChord=new Set(c.notes.map(n=>n.midi));
 const KEYS={z:0,s:1,x:2,d:3,c:4,v:5,g:6,b:7,h:8,n:9,j:10,m:11,',':12,q:12,2:13,w:14,3:15,e:16,r:17,5:18,t:19,6:20,y:21,7:22,u:23,i:24,9:25,o:26,0:27,p:28};
 addEventListener('keydown',e=>{
   if(e.target.matches('input[type=url],input[type=search],input[type=number]'))return;
-  if(e.code==='Space'){e.preventDefault();togglePlay();return}
+  if(cvOpen&&e.key==='Escape'){closeChords();return}
+  if(e.code==='Space'){e.preventDefault();if(cvOpen)cvListen();else togglePlay();return}
   if(e.key==='ArrowUp'){e.preventDefault();kbOct=Math.min(3,kbOct+1);msg(`Teclado del computador: fila Z empieza en ${nname(48+kbOct*12)}`);return}
   if(e.key==='ArrowDown'){e.preventDefault();kbOct=Math.max(-3,kbOct-1);msg(`Teclado del computador: fila Z empieza en ${nname(48+kbOct*12)}`);return}
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){if(!song)return;e.preventDefault();const ms=song.measures,i=Math.max(0,ms.findIndex(x=>x>t+0.01)-1);
@@ -805,7 +845,7 @@ function nextSection(){const len=B-A;if(B>=song.dur-0.01){hideBanner();msg('Esa 
 function togglePlay(){if(!song)return;ensureAudio();hideBanner();
   if(!playing&&t>=(loopOn?B:song.dur)-0.01)seek(loopOn?A-lead():song.first-lead());
   playing=!playing;if(!playing){stopAll();for(const n of notes)if(n.time>=t)n.sched=false}updPlay()}
-function updPlay(){$('play').textContent=playing?'❚❚ Pausa':'▶ Tocar';$('fsPlay').textContent=playing?'❚❚':'▶'}
+function updPlay(){$('play').textContent=playing?'❚❚ Pausa':'▶ Iniciar';$('fsPlay').textContent=playing?'❚❚':'▶'}
 $('play').onclick=togglePlay;
 $('restart').onclick=()=>{if(!song)return;hideBanner();seek(loopOn?A-lead():song.first-lead())};
 function segInit(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -1122,6 +1162,96 @@ $('fsBtn').onclick=async()=>{const el=document.documentElement,on=document.body.
   fitFs();setTimeout(fitFs,300)};
 for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&document.body.classList.contains('fs')&&(document.fullscreenEnabled||document.webkitFullscreenEnabled))setFs(false);else fitFs()});
 addEventListener('resize',fitFs);
+/* ---------- Acordes: mapa de acordes de la canción por compás ---------- */
+const CQ=[['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]],['maj7',[0,4,7,11]],['m7',[0,3,7,10]],['dim',[0,3,6]],['sus4',[0,5,7]],['sus2',[0,2,7]],['aug',[0,4,8]]];
+const RN=['Do','Do#','Re','Mib','Mi','Fa','Fa#','Sol','Lab','La','Sib','Si'],RL=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const QN={'':'mayor',m:'menor','7':'séptima',maj7:'séptima mayor',m7:'menor séptima',dim:'disminuido',sus4:'suspendido 4ª',sus2:'suspendido 2ª',aug:'aumentado'};
+function chordOf(a,b){const w=new Float32Array(12),wl=new Float32Array(12);let tot=0,lt=0,bass=null,bm=999;const beat=(b-a)/4;
+  for(let i=lowerBound(a-8);i<notes.length&&notes[i].time<b;i++){const n=notes[i],ov=Math.min(b,n.time+n.dur)-Math.max(a,n.time);if(ov<=0)continue;
+    const L=n.hand==='L',x=ov*(L?1.6:0.6)*(0.5+n.vel)*(0.35+0.65*Math.min(1,n.dur/beat));w[n.midi%12]+=x;tot+=x;if(L){wl[n.midi%12]+=x;lt+=x}
+    if(ov>=0.2*(b-a)&&n.midi<bm){bm=n.midi;bass=n.midi%12}}
+  if(tot<1e-3)return null;let best=null;
+  const noL=lt<0.05*tot;
+  for(let r=0;r<12;r++)for(const[q,iv]of CQ){if(q==='aug'||q==='sus2'||(noL&&iv.length>3))continue;let inn=0,miss=0;for(const k of iv){const v=w[(r+k)%12];inn+=v;if(v<0.05*tot)miss++}
+    let sc=inn-0.8*(tot-inn)-0.3*tot*miss+(bass===r?0.18*tot:0);
+    const inL=k=>wl[(r+k)%12]>=0.08*lt&&lt>0;                         // la nota también está en el acompañamiento
+    if(iv.length>3&&!(inL(iv[3])||(q!=='maj7'&&w[(r+iv[3])%12]>=0.25*tot)))sc-=0.5*tot; // séptima solo si es clara (no una nota de paso de la melodía)
+    if(q==='sus4'&&(w[(r+3)%12]>0.03*tot||w[(r+4)%12]>0.03*tot||!inL(5)))continue;
+    if(q==='dim'&&w[(r+6)%12]<0.12*tot)sc-=0.4*tot;
+    if(q==='')sc+=0.03*tot;if(q==='m')sc+=0.02*tot;
+    if(!best||sc>best.sc)best={r,q,iv,sc,fit:inn/tot}}
+  if(noL&&best.fit<0.75)return null;                       // solo melodía, sin acompañamiento claro
+  return best}
+function songChords(){const ms=song.measures,out=[];
+  for(let i=0;i<ms.length;i++){const a=ms[i],b=i+1<ms.length?ms[i+1]:song.dur;if(b-a<0.05||a>=song.dur)continue;
+    const wh=chordOf(a,b),mid=(a+b)/2,h1=chordOf(a,mid),h2=chordOf(mid,b);
+    let cs=wh?[wh]:[];if(h1&&h2&&h1.r!==h2.r&&h1.fit>0.6&&h2.fit>0.6&&(!wh||Math.min(h1.fit,h2.fit)>=wh.fit-0.02||wh.iv.length>3||wh.q==='sus4'))cs=[h1,h2];
+    out.push({i,cs:cs.map(c=>({key:RL[c.r]+c.q,r:c.r,q:c.q,iv:c.iv}))})}
+  return out}
+const chName=c=>RN[c.r]+(c.q?' '+c.q:'');
+let cvOpen=false,cvMap=[],cvSel=null,cvDone=new Set(),cvCnt=new Map(),cvS={ok0:0,counted:false,bad0:0},cvTouch=new Map(),cvNextT=0;
+const cvKey=()=>'pianoDeLuz.acordes.'+(song&&song.title||'');
+const cvChord=k=>{for(const x of cvMap)for(const c of x.cs)if(c.key===k)return c;return null};
+const cvUniq=()=>{const seen=new Map();for(const x of cvMap)for(const c of x.cs){if(!seen.has(c.key))seen.set(c.key,{c,n:0});seen.get(c.key).n++}return[...seen.values()]};
+function cvVoicing(c){const root=(c.r>=7?48:60)+c.r;return c.iv.map(k=>root+k)}
+function openChords(){if(!song){msg('Primero carga una canción.',1);return}
+  playing=false;updPlay();stopAll();hideBanner();
+  cvMap=songChords();try{cvDone=new Set(JSON.parse(localStorage.getItem(cvKey()))||[])}catch(e){cvDone=new Set()}
+  cvCnt=new Map();const u=cvUniq();if(!u.length){msg('No encontré acordes en esta canción.',1);return}
+  cvSel=(u.find(x=>!cvDone.has(x.c.key))||u[0]).c.key;cvS={ok0:0,counted:false,bad0:0};
+  cvOpen=true;$('chordView').hidden=false;document.body.style.overflow='hidden';cvRender();requestAnimationFrame(cvTick)}
+function closeChords(){cvOpen=false;$('chordView').hidden=true;document.body.style.overflow='';cvTouch.clear()}
+function cvSelect(k){cvSel=k;cvS={ok0:0,counted:false,bad0:0};cvNextT=0;cvRender()}
+function cvRender(){const c=cvChord(cvSel),u=cvUniq(),need=+$('need').value||2;
+  $('cvProg').textContent=`${u.filter(x=>cvDone.has(x.c.key)).length} de ${u.length} acordes dominados`;
+  if(c){const done=cvDone.has(c.key);$('cvName').textContent=chName(c);$('cvName').classList.toggle('ok',done);
+    $('cvLetter').textContent=`${c.key} · ${QN[c.q]} · notas: ${c.iv.map(k=>RN[(c.r+k)%12]).join(' – ')}`;
+    const n=u.find(x=>x.c.key===c.key).n;
+    $('cvStatus').textContent=done?`¡Dominado! Aparece en ${n} ${n===1?'lugar':'lugares'} de la canción.`:`Toca el acorde (en cualquier posición). ${cvCnt.get(c.key)||0} de ${need}. Aparece en ${n} ${n===1?'lugar':'lugares'}.`}
+  const chip=(c,extra)=>`<button class="cvc${cvDone.has(c.key)?' ok':''}${c.key===cvSel?' sel':''}" data-k="${c.key}">${chName(c)}${extra||''}</button>`;
+  $('cvChips').innerHTML=u.map(x=>chip(x.c,` <small>×${x.n}</small>`)).join('');
+  $('cvGrid').innerHTML=cvMap.map(x=>`<div class="cvCell${x.cs.length&&x.cs.every(c=>cvDone.has(c.key))?' ok':''}"><small>${x.i+1}</small>${x.cs.length?x.cs.map(c=>chip(c)).join(''):'<span class="small">—</span>'}</div>`).join('')}
+function cvUser(){const u=new Set([...heldKb,...heldMidi,...cvTouch.values()]);if(mic)for(let m=21;m<=108;m++)if(mic.pres[m])u.add(m);return u}
+function cvName(pcs){let best=null;for(let r=0;r<12;r++)for(const[q,iv]of CQ){const s=new Set(iv.map(k=>(r+k)%12));
+  if(s.size===pcs.size&&[...pcs].every(p=>s.has(p))){best={r,q};break}}return best}
+function cvTick(now){if(!cvOpen)return;
+  const c=cvChord(cvSel),u=cvUser(),pcs=new Set([...u].map(m=>m%12)),need=+$('need').value||2;
+  if(c&&!cvDone.has(c.key)){const want=new Set(c.iv.map(k=>(c.r+k)%12)),all=[...want].every(p=>pcs.has(p)),extra=!mic&&[...pcs].some(p=>!want.has(p));
+    if(all&&!extra){cvS.bad0=0;if(!cvS.ok0)cvS.ok0=now;
+      if(!cvS.counted&&now-cvS.ok0>=150){cvS.counted=true;const n=(cvCnt.get(c.key)||0)+1;cvCnt.set(c.key,n);cvFlash={t0:now,col:COL.ok};
+        if(n>=need){cvDone.add(c.key);try{localStorage.setItem(cvKey(),JSON.stringify([...cvDone]))}catch(e){}cvNextT=now+1100}
+        cvRender();if(n<need)$('cvStatus').textContent=`¡Bien! ${n} de ${need}. Suelta y tócalo otra vez.`}}
+    else{cvS.ok0=0;if(pcs.size===0)cvS.counted=false;
+      if(pcs.size>=3&&!all){if(!cvS.bad0)cvS.bad0=now;if(now-cvS.bad0>500&&cvS.bad0>0){const nm=cvName(pcs);
+        $('cvStatus').textContent=`Ese no es. Tocaste ${[...pcs].map(p=>RN[p]).join(' – ')}${nm?` (${chName(nm)})`:''}. Busca ${chName(c)}.`;cvS.bad0=-1}}
+      else if(cvS.bad0>0)cvS.bad0=0}}
+  if(cvNextT&&now>=cvNextT){cvNextT=0;const nx=cvUniq().find(x=>!cvDone.has(x.c.key));if(nx)cvSelect(nx.c.key);else{cvRender();$('cvStatus').textContent='¡Dominaste todos los acordes de la canción!'}}
+  cvDraw(now,c,u);requestAnimationFrame(cvTick)}
+let cvFlash=null;
+function cvLayout(W){const c=cvChord(cvSel),L=W<640?(c&&c.r<7?60:48):48,Hh=W<640?L+23:83;let nw=0;for(let m=L;m<=Hh;m++)if(!isBlack(m))nw++;const ww=W/nw,bw=ww*0.62,K={};let wi=0;
+  for(let m=L;m<=Hh;m++){if(isBlack(m))K[m]={x:wi*ww-bw/2,w:bw,b:true};else{K[m]={x:wi*ww,w:ww,b:false};wi++}}return{K,L,Hh}}
+function cvDraw(now,c,u){const cv2=$('cvKb'),g2=cv2.getContext('2d'),[W,H]=fit(cv2,g2),{K,L,Hh}=cvLayout(W);
+  g2.fillStyle='#07090d';g2.fillRect(0,0,W,H);
+  const voic=new Set(c?cvVoicing(c):[]),pcs=new Set(c?c.iv.map(k=>(c.r+k)%12):[]),done=c&&cvDone.has(c.key),col=done?COL.ok:COL.R;
+  const key=(m)=>{const k=K[m],h=k.b?H*0.62:H,x=k.b?k.x:k.x+1,w=k.b?k.w:k.w-2;
+    g2.beginPath();g2.roundRect?g2.roundRect(x,0,w,h,k.b?3:6):g2.rect(x,0,w,h);g2.fillStyle=k.b?'#16191f':'#f3f1ec';g2.fill();
+    if(voic.has(m)){g2.fillStyle=col;g2.globalAlpha=0.9;g2.fill();g2.globalAlpha=1}
+    else if(pcs.has(m%12)){g2.fillStyle=col;g2.globalAlpha=0.18;g2.fill();g2.globalAlpha=1}
+    if(u.has(m)){g2.fillStyle=pcs.has(m%12)?COL.ok:COL.bad;g2.beginPath();g2.roundRect?g2.roundRect(x+3,h-18,w-6,12,4):g2.rect(x+3,h-18,w-6,12);g2.fill()}
+    if(voic.has(m)&&k.w>=18){g2.fillStyle=k.b?'#04141c':'#04141c';g2.font=`700 ${Math.min(14,k.w*0.42)}px Figtree,sans-serif`;g2.textAlign='center';g2.fillText(RN[m%12],x+w/2,h-(u.has(m)?26:10))}
+    if(!k.b&&m%12===0&&!voic.has(m)){g2.fillStyle='#8a8f99';g2.font='11px Figtree,sans-serif';g2.textAlign='center';g2.fillText(nname(m),x+w/2,h-(u.has(m)?24:8))}};
+  for(let m=L;m<=Hh;m++)if(!isBlack(m))key(m);for(let m=L;m<=Hh;m++)if(isBlack(m))key(m);
+  if(cvFlash&&now-cvFlash.t0<500){g2.fillStyle=alpha(cvFlash.col,0.25*(1-(now-cvFlash.t0)/500));g2.fillRect(0,0,W,H)}}
+function cvKeyAt(e){const cv2=$('cvKb'),r=cv2.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,{K,L,Hh}=cvLayout(r.width);
+  if(y<r.height*0.62)for(let m=L;m<=Hh;m++)if(isBlack(m)&&x>=K[m].x&&x<K[m].x+K[m].w)return m;
+  for(let m=L;m<=Hh;m++)if(!isBlack(m)&&x>=K[m].x&&x<K[m].x+K[m].w)return m;return null}
+$('cvKb').addEventListener('pointerdown',e=>{e.preventDefault();const m=cvKeyAt(e);if(m===null)return;$('cvKb').setPointerCapture(e.pointerId);cvTouch.set(e.pointerId,m);ensureAudio();playNote(m,ctx.currentTime,0.8,0.8)});
+for(const ev of['pointerup','pointercancel'])$('cvKb').addEventListener(ev,e=>cvTouch.delete(e.pointerId));
+function cvListen(){const c=cvChord(cvSel);if(!c)return;ensureAudio();const t0=ctx.currentTime;cvVoicing(c).forEach((m,i)=>{playNote(m,t0+i*0.12,1.4-i*0.12,0.7)})}
+$('chordsBtn').onclick=openChords;$('cvBack').onclick=closeChords;$('cvListen').onclick=cvListen;
+$('cvNext').onclick=()=>{const u=cvUniq(),i=u.findIndex(x=>x.c.key===cvSel);let j=i;for(let k=1;k<=u.length;k++){const x=u[(i+k)%u.length];if(!cvDone.has(x.c.key)){j=(i+k)%u.length;break}if(k===u.length)j=(i+1)%u.length}cvSelect(u[j].c.key)};
+$('cvReset').onclick=()=>{cvDone=new Set();cvCnt=new Map();try{localStorage.removeItem(cvKey())}catch(e){}cvSelect(cvUniq()[0].c.key)};
+$('chordView').addEventListener('click',e=>{const b=e.target.closest('.cvc');if(b)cvSelect(b.dataset.k)});
 window.__pdlTest={prepareClip,renderStems,convertStems,setStems:s=>{stemRes=s}};
 window.__pdl={get notes(){return notes}};
 
