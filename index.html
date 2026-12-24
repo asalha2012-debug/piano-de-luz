@@ -89,7 +89,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.6.1</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.7.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -158,7 +158,8 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
     </div>
     <div class="seg" id="modeSeg" role="group" aria-label="Modo">
       <button data-v="listen">Escuchar</button>
-      <button data-v="wait" class="sel">Esperarme</button>
+      <button data-v="wait">Esperarme sin Rep</button>
+      <button data-v="waitrep" class="sel">Esperarme con Rep</button>
       <button data-v="real">Tiempo real</button>
     </div>
     <div class="seg" id="handSeg" role="group" aria-label="Mano">
@@ -184,7 +185,6 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       <div class="row" style="gap:14px">
         <label>Seguidas para dominarla <input type="number" id="need" min="1" max="20" value="2"></label>
         <label>Precisión mínima <input type="number" id="minAcc" min="50" max="100" step="5" value="90">%</label>
-        <label><input type="checkbox" id="drillOn" checked> Repaso automático en Esperarme</label>
       </div>
       <div class="chips" id="hist"></div>
       <div class="row" style="gap:20px">
@@ -225,9 +225,9 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 
   <div class="help">
     <p><b>Cómo se usa.</b> Las notas caen hacia el piano. Antes de que lleguen, un haz de luz baja por su carril y la tecla se va encendiendo de a poco, para que prepares la mano. Cuando la nota toca la línea, esa es la tecla que tienes que tocar.</p>
-    <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si tocas una nota equivocada, la pantalla parpadea en rojo, se cuenta un desacierto y tienes que volver a tocar la nota (o el acorde completo). Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
+    <p><b>Esperarme (sin Rep y con Rep):</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si tocas una nota equivocada, la pantalla parpadea en rojo, se cuenta un desacierto y tienes que volver a tocar la nota (o el acorde completo). Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
     <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. La velocidad nunca cambia sola.</p>
-    <p><b>Repaso automático (Esperarme):</b> si fallas 2 veces en el mismo compás (nota equivocada o quedarte más de 1,5 segundos en una nota), o vuelves a fallar un compás donde ya habías fallado antes, al terminar ese compás la página repite ese compás y el anterior hasta que te salgan 2 veces seguidas sin errores (o las que elijas en "Seguidas para dominarla"). Luego vuelve sola a la canción, un compás antes de donde fallaste.</p>
+    <p><b>Esperarme con Rep:</b> además, repaso automático: si fallas 2 veces en el mismo compás (nota equivocada o quedarte más de 1,5 segundos en una nota), o vuelves a fallar un compás donde ya habías fallado antes, al terminar ese compás la página repite ese compás y el anterior hasta que te salgan 2 veces seguidas sin errores (o las que elijas en "Seguidas para dominarla"). Luego vuelve sola a la canción, un compás antes de donde fallaste.</p>
     <p><b>¿De dónde saco canciones?</b> Lo más exacto es un archivo MIDI (.mid): búscalo en internet como "<i>nombre de la canción</i> midi piano", descárgalo y ábrelo con "Abrir archivo". También puedes abrir un audio (mp3) y la página intenta convertirlo en notas, aunque no siempre queda perfecto. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>  </div>
 </main>
 
@@ -438,7 +438,7 @@ let prevChord=new Set(),lastDone=0;
 let curPass=new Map(),everFailed=new Set(),pendingDrill=null,drill=null,toast=null;
 function measureAt(x){const ms=song.measures;let i=0;for(let k=0;k<ms.length;k++)if(ms[k]<=x+0.001)i=k;return i}
 function addFail(time){
-  if(!song||mode!=='wait'||loopOn||!$('drillOn').checked)return;
+  if(!song||mode!=='wait'||!waitRep||loopOn)return;
   const mi=measureAt(time),n=(curPass.get(mi)||0)+1;curPass.set(mi,n);
   if((n>=2||everFailed.has(mi))&&(pendingDrill===null||mi<pendingDrill))pendingDrill=mi;
 }
@@ -815,7 +815,8 @@ function setView(v){view=v;try{localStorage.setItem('pianoDeLuz.vista',v)}catch(
   [...$('viewSeg').children].forEach(x=>x.classList.toggle('sel',x.dataset.v===v));$('fsView').textContent=v==='score'?'✨':'🎼'}
 segInit('viewSeg',setView);setView(view);
 $('fsView').onclick=()=>setView(view==='score'?'lights':'score');
-segInit('modeSeg',v=>{mode=v;rebuild();if(song)seek(t);hideBanner()});
+let waitRep=true;
+segInit('modeSeg',v=>{waitRep=v==='waitrep';mode=waitRep?'wait':v;if(!waitRep){pendingDrill=null;if(drill){drill=null;loopOn=false;updLoopUI()}}rebuild();if(song)seek(t);hideBanner()});
 segInit('handSeg',v=>{hand=v;rebuild();if(song)seek(t)});
 function setSpeed(v){speed=v;$('speed').value=Math.round(v*100);$('speedV').textContent=Math.round(v*100)+'%'}
 $('speed').oninput=e=>setSpeed(e.target.value/100);
