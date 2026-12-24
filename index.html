@@ -89,7 +89,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.6.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.6.1</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -182,7 +182,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
       </div>
       <p class="small" style="margin:8px 0">Arrastra sobre la línea de tiempo para elegir los compases, o activa la repetición y se marcarán 2 compases desde donde estás.</p>
       <div class="row" style="gap:14px">
-        <label>Seguidas para dominarla <input type="number" id="need" min="1" max="20" value="3"></label>
+        <label>Seguidas para dominarla <input type="number" id="need" min="1" max="20" value="2"></label>
         <label>Precisión mínima <input type="number" id="minAcc" min="50" max="100" step="5" value="90">%</label>
         <label><input type="checkbox" id="drillOn" checked> Repaso automático en Esperarme</label>
       </div>
@@ -227,7 +227,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
     <p><b>Cómo se usa.</b> Las notas caen hacia el piano. Antes de que lleguen, un haz de luz baja por su carril y la tecla se va encendiendo de a poco, para que prepares la mano. Cuando la nota toca la línea, esa es la tecla que tienes que tocar.</p>
     <p><b>Esperarme:</b> paso a paso. Cada nota baja hasta la línea, la tecla parpadea y no pasa a la siguiente hasta que escucha la correcta. Si tocas una nota equivocada, la pantalla parpadea en rojo, se cuenta un desacierto y tienes que volver a tocar la nota (o el acorde completo). Si usas micrófono, apaga "Tocar la otra mano por mí" o usa audífonos, para que no se confunda con el sonido de la página. <b>Tiempo real:</b> la canción sigue y se cuentan tus aciertos. <b>Escuchar:</b> la canción se toca sola.</p>
     <p><b>Repetir una parte:</b> la parte marcada se repite. Cuando sale bien las veces seguidas que elijas, queda dominada y pasas a la siguiente. La velocidad nunca cambia sola.</p>
-    <p><b>Repaso automático (Esperarme):</b> si fallas 2 veces en el mismo compás (nota equivocada o quedarte más de 1,5 segundos en una nota), o vuelves a fallar un compás donde ya habías fallado antes, al terminar ese compás la página repite ese compás y el anterior hasta que te salgan 3 veces seguidas sin errores (o las que elijas en "Seguidas para dominarla"). Luego vuelve sola a la canción, un compás antes de donde fallaste.</p>
+    <p><b>Repaso automático (Esperarme):</b> si fallas 2 veces en el mismo compás (nota equivocada o quedarte más de 1,5 segundos en una nota), o vuelves a fallar un compás donde ya habías fallado antes, al terminar ese compás la página repite ese compás y el anterior hasta que te salgan 2 veces seguidas sin errores (o las que elijas en "Seguidas para dominarla"). Luego vuelve sola a la canción, un compás antes de donde fallaste.</p>
     <p><b>¿De dónde saco canciones?</b> Lo más exacto es un archivo MIDI (.mid): búscalo en internet como "<i>nombre de la canción</i> midi piano", descárgalo y ábrelo con "Abrir archivo". También puedes abrir un audio (mp3) y la página intenta convertirlo en notas, aunque no siempre queda perfecto. Con el micrófono funciona mejor en un lugar silencioso y con audífonos, así no se confunde con el sonido de la página. Un piano digital conectado por USB (MIDI) no se equivoca nunca.</p>  </div>
 </main>
 
@@ -603,7 +603,7 @@ function passScore(){
 }
 function endPass(){
   const acc=passScore(), valid=acc!==null&&passStart<=startBound()+0.01;
-  const need=+$('need').value||3, min=(+$('minAcc').value||90)/100;
+  const need=+$('need').value||2, min=(+$('minAcc').value||90)/100;
   if(!loopOn&&pendingDrill!==null&&mode==='wait'){startDrill(pendingDrill);return}
   if(loopOn){
     if(valid){const good=drill?acc>=0.999:acc>=min; hist.push({acc,speed,good});
@@ -825,7 +825,7 @@ $('swap').onclick=()=>{if(!song)return;notes.forEach(n=>n.hand=n.hand==='R'?'L':
 function updLoopUI(){$('loopBtn').textContent=loopOn?`Repitiendo compases ${song.measures.indexOf(A)+1}–${song.measures.indexOf(B)}`:'Repetir parte: no';
   $('loopBtn').classList.toggle('on',loopOn);$('nextSec').disabled=!loopOn}
 function renderHist(){$('hist').innerHTML=hist.length?hist.slice(-14).map(h=>`<span class="chip ${h.good?'good':'badc'}">${Math.round(h.acc*100)}% · ${Math.round(h.speed*100)}%</span>`).join(''):'<span class="chip">Aún no hay intentos completos</span>';
-  $('streakV').textContent=streak+' / '+($('need').value||3)}
+  $('streakV').textContent=streak+' / '+($('need').value||2)}
 $('need').oninput=renderHist;
 function updStats(){if(!song||mode==='listen'){$('accNow').textContent='–';return}
   let a=null;
