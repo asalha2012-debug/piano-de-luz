@@ -73,6 +73,10 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .sub{font-size:16px;margin:16px 0 8px}
 #chordView{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:14px 18px 30px}
 #chordView[hidden]{display:none}
+button.danger{border-color:var(--bad);color:var(--bad)}
+.cvResetBox{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.cvResetBox .row{margin-top:8px}
+#chordView.cvfs .cvResetBox{display:none}
 #cvFsCtl{display:none;position:fixed;top:8px;right:8px;gap:8px;z-index:60}
 #cvFsCtl button{min-width:44px;background:rgba(20,24,32,.75);border-color:rgba(255,255,255,.15);font-size:18px;padding:6px 12px}
 #chordView.cvfs{padding:10px 12px calc(var(--kbh,140px) + 10px)}
@@ -131,7 +135,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.12.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.13.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -274,7 +278,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </main>
 
 <div id="chordView" hidden>
-  <div id="cvFsCtl"><button id="cvFsListen" title="Escuchar el acorde">🔊</button><button id="cvFsNext" title="Siguiente acorde">→</button><button id="cvFsExit" title="Salir de pantalla completa">✕</button></div>
+  <div id="cvFsCtl"><button id="cvFsListen" title="Escuchar el acorde">🔊</button><button id="cvFsForget" title="Repasar este acorde (dejarlo como no aprendido)">↺</button><button id="cvFsNext" title="Siguiente acorde">→</button><button id="cvFsExit" title="Salir de pantalla completa">✕</button></div>
   <div class="cvTop">
     <button id="cvBack">← Volver</button>
     <h2>Acordes de la canción</h2>
@@ -283,14 +287,24 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   </div>
   <div class="cvNow">
     <div><div id="cvName" class="cvName">—</div><div id="cvLetter" class="small"></div></div>
-    <div class="row"><button id="cvListen">🔊 Escuchar</button><button id="cvNext" class="main">Siguiente acorde →</button></div>
+    <div class="row"><button id="cvListen">🔊 Escuchar</button><button id="cvForget" title="Vuelve a dejar este acorde como no aprendido">↺ Repasar este acorde</button><button id="cvResetBtn" title="Elige qué acordes aprendidos reiniciar">Reiniciar aprendidos…</button><button id="cvNext" class="main">Siguiente acorde →</button></div>
+    <div id="cvResetBox" class="cvResetBox" hidden>
+      <b>¿Qué quieres reiniciar?</b>
+      <div class="row">
+        <button data-r="row">Los del renglón del acorde actual</button>
+        <button data-r="hand">Solo mano izquierda</button>
+        <button data-r="handR">Solo mano derecha</button>
+        <button data-r="all" class="danger">Todos los de esta canción</button>
+        <button data-r="cancel">Cancelar</button>
+      </div>
+    </div>
   </div>
   <p id="cvStatus" class="cvStatus"></p>
   <canvas id="cvKb" aria-label="Piano para practicar el acorde"></canvas>
   <h3 class="sub cvMapHead">Mapa de la canción</h3>
   <p class="small cvMapHead" style="margin:-4px 0 8px">Toda la canción de principio a fin, de a 4 compases por renglón, con los acordes y semiacordes de cada compás.</p>
   <div id="cvGrid" class="cvGrid"></div>
-  <p class="small cvHelp" style="margin-top:14px">En cada compás aparecen hasta 2 acordes por mano: las notas que se tocan juntas (acordes de 3 o más notas y semiacordes de 2), o, si el compás va arpegiado (una nota tras otra), el acorde que forman esas notas. Cada acorde se practica con las teclas de la posición que más se usa en la canción; si también aparece en otra posición, esa también vale. La mano elegida (Izquierda, Derecha o Ambas) decide qué acordes se muestran. Tócalo con tu piano, con el teclado del computador o con las teclas de la pantalla (con varios dedos). Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también en todos los compases donde se repite igual. <button id="cvReset" style="min-height:32px;padding:4px 10px;font-size:13px">Borrar avance</button></p>
+  <p class="small cvHelp" style="margin-top:14px">En cada compás aparecen hasta 2 acordes por mano: las notas que se tocan juntas (acordes de 3 o más notas y semiacordes de 2), o, si el compás va arpegiado (una nota tras otra), el acorde que forman esas notas. Cada acorde se practica con las teclas de la posición que más se usa en la canción; si también aparece en otra posición, esa también vale. La mano elegida (Izquierda, Derecha o Ambas) decide qué acordes se muestran. Tócalo con tu piano, con el teclado del computador o con las teclas de la pantalla (con varios dedos). Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también en todos los compases donde se repite igual.</p>
 </div>
 
 <script>
@@ -1312,7 +1326,18 @@ $('cvFsExit').onclick=cvFsOff;$('cvFsListen').onclick=()=>cvListen();$('cvFsNext
 for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&$('chordView').classList.contains('cvfs')&&(document.fullscreenEnabled||document.webkitFullscreenEnabled))$('chordView').classList.remove('cvfs')});
 $('chordsBtn').onclick=openChords;$('cvBack').onclick=closeChords;$('cvListen').onclick=cvListen;
 $('cvNext').onclick=()=>{const u=cvUniq(),i=u.findIndex(x=>x.c.key===cvSel);let j=(i+1)%u.length;for(let k=1;k<=u.length;k++){const x=u[(i+k)%u.length];if(!cvDone.has(x.c.key)){j=(i+k)%u.length;break}}cvSelect(u[j].c.key)};
-$('cvReset').onclick=()=>{cvDone=new Set();cvCnt=new Map();try{localStorage.removeItem(cvKey())}catch(e){}cvSelect(cvUniq()[0].c.key)};
+function cvForget(keys,label){let n=0;for(const k of keys){if(cvDone.delete(k))n++;cvCnt.delete(k)}
+  try{localStorage.setItem(cvKey(),JSON.stringify([...cvDone]))}catch(e){}
+  cvS={ok0:0,counted:false,bad0:0};cvNextT=0;cvRender();$('cvStatus').textContent=n?`Listo: reinicié ${n} ${n===1?'acorde':'acordes'} (${label}).`:`No había acordes aprendidos en ${label}.`}
+$('cvForget').onclick=$('cvFsForget').onclick=()=>{if(cvSel)cvForget([cvSel],'este acorde')};
+$('cvResetBtn').onclick=()=>{const hs=new Set(cvUniq().map(x=>x.c.hand));$('cvResetBox').querySelector('[data-r=hand]').hidden=$('cvResetBox').querySelector('[data-r=handR]').hidden=hs.size<2;$('cvResetBox').hidden=!$('cvResetBox').hidden};
+$('cvResetBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=b.dataset.r;$('cvResetBox').hidden=true;if(r==='cancel')return;
+  const all=cvUniq().map(x=>x.c);
+  if(r==='all'){if(!confirm('¿Reiniciar todos los acordes aprendidos de esta canción?'))return;cvForget(all.map(c=>c.key),'toda la canción');cvSelect(all[0].key);return}
+  if(r==='hand')return cvForget(all.filter(c=>c.hand==='L').map(c=>c.key),'la mano izquierda');
+  if(r==='handR')return cvForget(all.filter(c=>c.hand==='R').map(c=>c.key),'la mano derecha');
+  if(r==='row'){const i=cvMap.findIndex(x=>x.cs.some(c=>c.key===cvSel));if(i<0)return;const st=Math.floor(i/4)*4,rw=cvMap.slice(st,st+4);
+    cvForget([...new Set(rw.flatMap(x=>x.cs.map(c=>c.key)))],`compases ${rw[0].i+1}–${rw[rw.length-1].i+1}`)}});
 $('chordView').addEventListener('click',e=>{const b=e.target.closest('.cvc');if(b)cvSelect(b.dataset.k)});
 window.__pdlTest={prepareClip,renderStems,convertStems,setStems:s=>{stemRes=s}};
 window.__pdl={get notes(){return notes}};
