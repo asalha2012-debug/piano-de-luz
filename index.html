@@ -135,7 +135,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.13.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.14.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -728,6 +728,9 @@ function draw(now){
   }
   if(view==='score')drawScore(W,hitY,now);
   else{
+  // carriles: los de teclas blancas un poco más claros, los de teclas negras oscuros
+  g.fillStyle='#0e121a';g.fillRect(0,0,W,hitY);g.fillStyle='#05070a';
+  for(let m=lo;m<=hi;m++)if(isBlack(m)){const k=K[m];g.fillRect(k.x,0,k.w,hitY)}
   // carriles de Do
   g.fillStyle='rgba(255,255,255,0.035)';
   for(let m=lo;m<=hi;m++)if(m%12===0){g.fillRect(K[m].x,0,1,hitY)}
@@ -749,9 +752,10 @@ function draw(now){
     const p=practiced(n),reg=inRegion(n),a=!reg?0.16:p?1:0.4,col=n.hit?COL.ok:COL[n.hand];
     g.globalAlpha=a;
     if(p&&reg&&dt>-0.05&&dt<0.6){g.shadowColor=col;g.shadowBlur=18*(1-Math.max(0,dt)/0.6)}
-    rr(k.x+(k.b?0:2),y0,k.w-(k.b?0:4),h,Math.min(7,k.w/3));g.fillStyle=col;g.fill();g.shadowBlur=0;
-    if(n.miss){g.lineWidth=2;g.strokeStyle=COL.bad;g.stroke()}
-    if($('names').checked&&k.w>=16&&h>=16){g.fillStyle='rgba(0,10,20,0.85)';g.font=`700 ${Math.min(13,k.w*0.42)}px Figtree,sans-serif`;g.textAlign='center';
+    if(k.b){rr(k.x+1.5,y0+1.5,k.w-3,h-3,Math.min(6,k.w/3));g.fillStyle='#0b0e14';g.fill();g.shadowBlur=0;g.lineWidth=3;g.strokeStyle=n.miss?COL.bad:col;g.stroke()}
+    else{rr(k.x+2,y0,k.w-4,h,Math.min(7,k.w/3));g.fillStyle=col;g.fill();g.shadowBlur=0;
+      if(n.miss){g.lineWidth=2;g.strokeStyle=COL.bad;g.stroke()}}
+    if($('names').checked&&k.w>=(k.b?10:16)&&h>=16){g.fillStyle=k.b?col:'rgba(0,10,20,0.85)';g.font=`700 ${Math.min(13,k.w*0.42)}px Figtree,sans-serif`;g.textAlign='center';
       g.fillText(NAMES[n.midi%12],k.x+k.w/2,y1-5)}
     g.globalAlpha=1}
   // destellos
@@ -770,7 +774,9 @@ function draw(now){
   const pend=new Set();if(playing&&mode==='wait'&&waiting){const c=currentChord();if(c)c.notes.forEach(n=>{if(!n.hit)pend.add(n.midi)})}
   const drawKey=(m)=>{const k=K[m],h=k.b?kbH*0.62:kbH,x=k.b?k.x:k.x+1,w=k.b?k.w:k.w-2;
     rr(x,hitY,w,h,k.b?3:5);g.fillStyle=k.b?'#16191f':'#f3f1ec';g.fill();
-    if(act[m]){g.fillStyle=COL[act[m]];g.globalAlpha=0.9;g.fill();g.globalAlpha=1}
+    if(k.b){const c2=act[m]?COL[act[m]]:ant[m]>0?COL[antH[m]]:null,a2=act[m]?1:0.25+0.75*ant[m]**2.2;
+      if(c2){g.fillStyle=c2;g.globalAlpha=act[m]?0.3:0.12*a2;g.fill();g.globalAlpha=a2;rr(x+1.5,hitY+1.5,w-3,h-3,3);g.lineWidth=3;g.strokeStyle=c2;g.stroke();g.globalAlpha=1;rr(x,hitY,w,h,3)}}
+    else if(act[m]){g.fillStyle=COL[act[m]];g.globalAlpha=0.9;g.fill();g.globalAlpha=1}
     else if(ant[m]>0){g.fillStyle=COL[antH[m]];g.globalAlpha=0.55*ant[m]**2.2;g.fill();g.globalAlpha=1}
     if(pend.has(m)){rr(x+1.5,hitY+1.5,w-3,h-3,k.b?3:5);g.lineWidth=3;g.strokeStyle=`rgba(255,210,79,${0.55+0.45*Math.sin(now/140)})`;g.stroke()}
     if(user.has(m)){g.fillStyle=expSet.has(m)||mode==='listen'?COL.ok:COL.bad;rr(x+2,hitY+h-Math.min(16,h*0.18)-3,w-4,Math.min(16,h*0.18),4);g.fill()}
