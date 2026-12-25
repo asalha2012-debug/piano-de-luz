@@ -147,7 +147,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.17.1</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.17.2</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -452,7 +452,7 @@ function rebuild(){
 function lowerBound(x){let a=0,b=times.length;while(a<b){const m=(a+b)>>1;if(times[m]<x)a=m+1;else b=m}return a}
 function seek(s){
   if(!loopOn){for(const m of curPass.keys())everFailed.add(m);curPass.clear();pendingDrill=null}
-  t=s; passStart=s; wrong=0; waiting=false; stopAll();
+  t=s; passStart=s; wrong=0; waiting=false; freshStart=true; stopAll();
   for(const n of notes){const after=n.time>=s-0.001; n.hit=false; n.miss=false; n.judged=!after; n.sched=!after}
   for(const c of chords){c.done=c.time<s-0.001; c.wrong=false; c.clean=false; c.pend=0}
   cIdx=0;
@@ -513,13 +513,13 @@ function noteOn(m,src){
       const n=c.notes.find(x=>x.midi===m);
       if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit))completeChord(c)}return}
       if(src==='mic'||prevChord.has(m))return;
-      c.wrong=true;wrong++;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=nowMs;addFail(c.time);return}
+      c.wrong=true;wrong++;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=nowMs;addFail(c.time);showToast(`Tocaste ${nname(m)} · esperaba ${c.notes.map(x=>nname(x.midi)).join(' + ')}`,1500);return}
     if(src==='mic'&&nowMs-waitStart<120)return;
     const n=c.notes.find(x=>x.midi===m);
     if(n){if(!n.hit){n.hit=true;flashKey(m,COL.ok);if(c.notes.every(x=>x.hit)){if(src==='mic')c.pend=nowMs;else completeChord(c)}}return}
     if(src==='mic')return; // con micrófono los errores se deciden en micJudge (más seguro)
     // nota equivocada: cuenta como desacierto y NO avanza; hay que volver a tocar la nota (o el acorde) completo
-    c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=performance.now();addFail(c.time)
+    c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(m,COL.bad);badT=performance.now();addFail(c.time);showToast(`Tocaste ${nname(m)} · esperaba ${c.notes.map(x=>nname(x.midi)).join(' + ')}`,1500)
   }else{
     const win=0.2*speed+0.06; let best=null,bd=1e9;
     for(let i=lowerBound(t-win);i<notes.length&&notes[i].time<=t+win;i++){const n=notes[i];
@@ -528,7 +528,7 @@ function noteOn(m,src){
     else if(src!=='mic'){wrong++;flashKey(m,COL.bad)}
   }
 }
-let prevChord=new Set(),lastDone=0;
+let prevChord=new Set(),lastDone=0,freshStart=true;const recentNotes=new Map();
 /* ---------- Repaso automático: errores consistentes por compás ---------- */
 let curPass=new Map(),everFailed=new Set(),pendingDrill=null,drill=null,toast=null;
 function measureAt(x){const ms=song.measures;let i=0;for(let k=0;k<ms.length;k++)if(ms[k]<=x+0.001)i=k;return i}
@@ -548,8 +548,9 @@ function startDrill(mi){
 function endDrill(ok){const d=drill;drill=null;if(!d)return;
   loopOn=false;hist=[];streak=0;renderHist();updLoopUI();
   if(ok){showToast('¡Dominado! Seguimos con la canción',2200);seek(d.resume-0.001);playing=true;updPlay()}}  // sigue justo después de la parte repasada
-function completeChord(c){prevChord=new Set(c.notes.map(n=>n.midi));
-  const waited=waiting?(performance.now()-waitStart)/1000:0;
+function completeChord(c){prevChord=new Set(c.notes.map(n=>n.midi));{const t0=performance.now();for(const n of c.notes)recentNotes.set(n.midi,t0)}
+  // la primera nota después de iniciar, reiniciar, saltar o pausar no cuenta como duda: es cuando acomodas las manos
+  const waited=waiting&&!freshStart?(performance.now()-waitStart)/1000:0;freshStart=false;
   c.done=true; c.clean=!c.wrong&&waited<1.5; waiting=false; cIdx++; lastDone=performance.now();
   if(waited>=1.5)addFail(c.time);
 }
@@ -578,7 +579,7 @@ $('midiBtn').onclick=async()=>{
   if(!navigator.requestMIDIAccess){out.textContent=isSafari?'Safari no permite pianos MIDI. Abre esta página en Google Chrome o Microsoft Edge.':'Este navegador no permite pianos MIDI. Abre esta página en Google Chrome o Microsoft Edge.';return}
   out.textContent='Pidiendo permiso al navegador…';
   try{const acc=await navigator.requestMIDIAccess();
-    const bind=()=>{midiNames=[];acc.inputs.forEach(inp=>{midiNames.push(inp.name);inp.onmidimessage=ev=>{const[st,a,b]=ev.data,ty=st&0xF0;
+    const bind=()=>{midiNames=[];acc.inputs.forEach(inp=>{midiNames.push(inp.name);inp.onmidimessage=ev=>{const[st,a,b]=ev.data,ty=st&0xF0;if(ty>=0x80&&ty<=0x90&&(st&0x0F)>=8)return; // canales 9-16: acompañamiento automático y batería del teclado
       if(ty===0x90&&b>0){heldMidi.add(a);noteOn(a,'midi');$('midiLast').textContent='Recibí del piano: '+nname(a)}
       else if(ty===0x80||(ty===0x90&&b===0))heldMidi.delete(a)}});
       $('midiBtn').classList.toggle('on',midiNames.length>0);
@@ -659,10 +660,12 @@ function micJudge(now,rms,heard){
   let D=-1,best=0; for(let m=0;m<128;m++)if(w.cnt[m]>=4&&(w.cnt[m]>best||(w.cnt[m]===best&&D>=0&&mic.m0[m]>mic.m0[D]))){best=w.cnt[m];D=m}
   if(D<0)return; // no se oyó nada claro
   const rel=ex.some(e=>[0,12,19,24,28,31,36,-12].includes(D-e));
-  const ct=ctx.currentTime,echo=ct<synthUntil[D]||[12,19,24].some(dd=>D-dd>=0&&ct<synthUntil[D-dd]);
-  if(rel||prevChord.has(D)||echo)return;
+  const ct=ctx.currentTime,echo=ct<synthUntil[D]+0.6||[12,19,24].some(dd=>D-dd>=0&&ct<synthUntil[D-dd]+0.6);
+  const ringing=now-(recentNotes.get(D)||-1e9)<3000||[12,-12].some(dd=>now-(recentNotes.get(D+dd)||-1e9)<3000); // nota tocada hace poco que sigue sonando
+  const fresh=mic.lastOn[D]>=w.t0-80;                                                                            // la nota tiene que empezar a sonar ahora
+  if(rel||prevChord.has(D)||echo||ringing||!fresh)return;
   c.wrong=true;wrong++;c.pend=0;c.notes.forEach(x=>x.hit=false);flashKey(D,COL.bad);badT=now;addFail(c.time);
-  $('lastWrong').textContent=`Marqué error porque oí ${nname(D)} y esperaba ${ex.map(nname).join(' + ')}.`;
+  $('lastWrong').textContent=`Marqué error porque oí ${nname(D)} y esperaba ${ex.map(nname).join(' + ')}.`;showToast(`Oí ${nname(D)} · esperaba ${ex.map(nname).join(' + ')}`,1500);
 }
 function updInStatus(){
   const parts=[]; if(mic)parts.push('micrófono activo'); if(midiNames.length)parts.push('piano: '+midiNames.join(', '));
@@ -906,7 +909,7 @@ function nextSection(){const len=B-A;if(B>=song.dur-0.01){hideBanner();msg('Esa 
 /* ---------- Controles ---------- */
 function togglePlay(){if(!song)return;ensureAudio();hideBanner();
   if(!playing&&t>=(loopOn?B:song.dur)-0.01)seek(loopOn?A-lead():song.first-lead());
-  playing=!playing;if(!playing){stopAll();for(const n of notes)if(n.time>=t)n.sched=false}updPlay()}
+  playing=!playing;if(!playing){stopAll();for(const n of notes)if(n.time>=t)n.sched=false}else{freshStart=true;waitStart=performance.now()}updPlay()}
 function updPlay(){$('play').textContent=playing?'❚❚ Pausa':'▶ Iniciar';$('fsPlay').textContent=playing?'❚❚':'▶'}
 $('play').onclick=togglePlay;
 $('restart').onclick=()=>{if(!song)return;hideBanner();seek(loopOn?A-lead():song.first-lead())};
