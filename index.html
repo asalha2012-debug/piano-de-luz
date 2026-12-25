@@ -14,6 +14,17 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 18px
 h1{font-size:30px;line-height:1.05;margin:0 12px 0 0;font-weight:800;letter-spacing:-.02em}
 h1 span{color:var(--r)}
 h1 sup{font-size:13px;font-weight:600;color:var(--mute);margin-left:6px;vertical-align:top;position:relative;top:2px;letter-spacing:0}
+.libWrap{position:relative}
+button:disabled{opacity:.45;cursor:default}
+@media (max-width:560px){.libBox{position:fixed;left:4vw;right:4vw;top:130px;width:auto}}
+.libBox{position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:min(380px,92vw);max-height:60vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#libList{list-style:none;margin:0;padding:0}
+#libList li{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:4px 0}
+#libList li:first-child{border-top:0}
+#libList .open{flex:1;text-align:left;border:0;background:none;padding:8px 6px;min-height:40px;overflow-wrap:anywhere}
+#libList .open:hover{background:#1b2230}
+#libList .del{border:0;background:none;color:var(--mute);min-width:40px}
+#libList .del:hover{color:var(--bad)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 .load{display:flex;flex:1 1 420px;gap:8px;flex-wrap:wrap;align-items:center}
 #fsCtl{display:none;position:absolute;top:8px;right:8px;gap:8px;z-index:5}
@@ -135,7 +146,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.14.1</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.15.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -143,6 +154,13 @@ button.danger{border-color:var(--bad);color:var(--bad)}
     <input type="file" id="file" accept=".mid,.midi,audio/*,video/*" hidden>
     <button type="submit" class="main" id="loadBtn" disabled>Cargar</button>
     <button type="button" id="demo">Canción de prueba</button>
+    <div class="libWrap">
+      <button type="button" id="libBtn" aria-expanded="false">📚 Mis canciones</button>
+      <div id="libBox" class="libBox" hidden>
+        <ul id="libList"></ul>
+        <p class="small" style="margin:8px 0 0">Cada MIDI que abres queda guardado aquí, en este aparato y navegador.</p>
+      </div>
+    </div>
   </form>
   <div id="msg">Elige un archivo MIDI (.mid) con "Abrir archivo" y toca "Cargar". También puedes arrastrar el archivo a la página.</div>
 </header>
@@ -927,10 +945,24 @@ function fixUrl(u){
   m=u.match(/drive\.google\.com\/file\/d\/([^/]+)/);if(m)return`https://drive.google.com/uc?export=download&id=${m[1]}`;
   return u}
 const isMidi=buf=>{const d=new Uint8Array(buf.slice(0,4096));for(let i=0;i+3<d.length;i++)if(d[i]===77&&d[i+1]===84&&d[i+2]===104&&d[i+3]===100)return true;return false};
+/* ---------- Mis canciones: guardadas en este navegador (IndexedDB) ---------- */
+let saveNext=false;
+function libDB(){return new Promise((ok,ko)=>{const r=indexedDB.open('pianoDeLuz',1);r.onupgradeneeded=()=>r.result.createObjectStore('canciones',{keyPath:'title'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function libTx(mode,fn){const db=await libDB();return new Promise((ok,ko)=>{const tx=db.transaction('canciones',mode),st=tx.objectStore('canciones');const res=fn(st);tx.oncomplete=()=>ok(res&&res.result);tx.onerror=()=>ko(tx.error)})}
+async function libSave(title,buf){try{const old=await libTx('readonly',st=>st.get(title));await libTx('readwrite',st=>st.put({title,data:buf.slice(0),added:old&&old.added||Date.now(),last:Date.now()}));libRender()}catch(e){}}
+async function libRender(){let all=[];try{all=await libTx('readonly',st=>st.getAll())||[]}catch(e){}
+  all.sort((a,b)=>b.last-a.last);const ul=$('libList');ul.innerHTML='';
+  if(!all.length){ul.innerHTML='<li class="small" style="padding:6px">Todavía no hay canciones. Abre un MIDI con "Abrir archivo" y quedará guardado aquí.</li>';return}
+  for(const x of all){const li=document.createElement('li'),o=document.createElement('button'),d=document.createElement('button');
+    o.className='open';o.type='button';o.textContent=x.title;o.onclick=async()=>{$('libBox').hidden=true;$('libBtn').setAttribute('aria-expanded','false');
+      await loadBuffer(x.data.slice(0),x.title);libTx('readwrite',st=>st.put({...x,last:Date.now()})).then(libRender).catch(()=>{})};
+    d.className='del';d.type='button';d.title='Borrar de Mis canciones';d.setAttribute('aria-label','Borrar '+x.title);d.textContent='🗑';
+    d.onclick=async()=>{if(!confirm(`¿Borrar "${x.title}" de Mis canciones?`))return;await libTx('readwrite',st=>st.delete(x.title));libRender()};
+    li.append(o,d);ul.appendChild(li)}}
 async function loadBuffer(buf,title){
   if(!isMidi(buf)){const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,200))).trim().toLowerCase();
     if(!head.startsWith('<')){showConv(null,title);return prepareClip(buf,title)}}
-  try{setSong(parseMidi(buf),title)}catch(e){
+  try{setSong(parseMidi(buf),title);if(saveNext){saveNext=false;libSave(title,buf)}}catch(e){saveNext=false;
     const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,200))).trim().toLowerCase();
     if(head.startsWith('<'))msg('Ese link abre una página web, no un archivo MIDI. Busca en esa página el botón de descarga del .mid y copia ese link, o descárgalo y usa "Abrir archivo".',1);
     else msg(e.message==='nomidi'?'Ese archivo no es un MIDI (.mid).':e.message,1)}
@@ -948,7 +980,10 @@ let pickedFile=null;
 function pickFile(f){pickedFile=f||null;
   $('loadBtn').disabled=!f;if(f){msg('Toca "Cargar" para abrir '+f.name+'.');$('loadBtn').focus()}}
 $('loadForm').onsubmit=async e=>{e.preventDefault();const f=pickedFile;if(!f)return;$('loadBtn').disabled=true;
-  try{await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.[a-z0-9]+$/i,''))}finally{$('loadBtn').disabled=!pickedFile}};
+  try{saveNext=true;await loadBuffer(await f.arrayBuffer(),f.name.replace(/\.[a-z0-9]+$/i,''))}finally{saveNext=false;$('loadBtn').disabled=!pickedFile}};
+$('libBtn').onclick=e=>{e.stopPropagation();const b=$('libBox');b.hidden=!b.hidden;$('libBtn').setAttribute('aria-expanded',String(!b.hidden));if(!b.hidden)libRender()};
+document.addEventListener('click',e=>{if(!e.target.closest('.libWrap')&&!$('libBox').hidden){$('libBox').hidden=true;$('libBtn').setAttribute('aria-expanded','false')}});
+libRender();
 $('file').onchange=e=>{const f=e.target.files[0];if(f)pickFile(f);e.target.value=''};
 $('demo').onclick=()=>setSong(demoSong(),'Oda a la alegría');
 addEventListener('dragover',e=>e.preventDefault());
