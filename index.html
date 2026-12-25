@@ -28,6 +28,7 @@ button:disabled{opacity:.45;cursor:default}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 .load{display:flex;flex:1 1 420px;gap:8px;flex-wrap:wrap;align-items:center}
 #fsCtl{display:none;position:absolute;top:8px;right:8px;gap:8px;z-index:5}
+#fsCtl button svg{display:block}
 #fsCtl button{min-width:44px;background:rgba(20,24,32,.55);border-color:rgba(255,255,255,.15);font-size:18px;padding:6px 12px}
 body.fs{overflow:hidden}
 body.fs header,body.fs #conv,body.fs #timeline,body.fs .bar,body.fs .grid,body.fs .help{display:none!important}
@@ -146,7 +147,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.17.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.17.1</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -209,7 +210,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
   </section>
   <div id="stageWrap">
     <canvas id="stage"></canvas>
-    <div id="fsCtl"><button id="fsView" title="Cambiar vista: luces o partitura">🎼</button><button id="fsRestartAll" title="Reiniciar la canción completa (desde el principio, sin repetir partes)" aria-label="Reiniciar la canción completa">⏮</button><button id="fsRestart" title="Volver al inicio (o al inicio de la parte que se repite)" aria-label="Reiniciar">⟲</button><button id="fsNextBar" title="Avanzar un compás" aria-label="Avanzar un compás">⏭</button><button id="fsPlay" title="Tocar o pausar">▶</button><button id="fsExit" title="Salir de pantalla completa">✕</button></div>
+    <div id="fsCtl"><button id="fsView" title="Cambiar vista: luces o partitura">🎼</button><button id="fsRestartAll" title="Reiniciar la canción completa (desde el principio, sin repetir partes)" aria-label="Reiniciar la canción completa"><svg viewBox="0 0 28 16" width="28" height="16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="2.6" height="14" rx="1"/><path d="M15 1.5v13L4.6 8z"/><path d="M26.5 1.5v13L16 8z"/></svg></button><button id="fsRestart" title="Volver al inicio (o al inicio de la parte que se repite)" aria-label="Reiniciar">⟲</button><button id="fsNextBar" title="Avanzar un compás" aria-label="Avanzar un compás"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M1.5 1.5v13L12 8z"/><rect x="12.4" y="1" width="2.6" height="14" rx="1"/></svg></button><button id="fsPlay" title="Tocar o pausar">▶</button><button id="fsExit" title="Salir de pantalla completa">✕</button></div>
     <div id="banner"><b id="bTitle"></b><div id="bText" class="small"></div><div class="row" id="bBtns"></div></div>
   </div>
   <canvas id="timeline" aria-label="Línea de tiempo: haz clic para saltar, arrastra para marcar una parte a repetir"></canvas>
