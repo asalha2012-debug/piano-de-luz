@@ -80,7 +80,6 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .cvName.ok{color:var(--ok)}
 .cvStatus{font-size:17px;min-height:1.5em;margin:10px 0}
 #cvKb{display:block;width:100%;height:clamp(140px,28vh,240px);border-radius:12px;touch-action:none}
-.cvChips{display:flex;flex-wrap:wrap;gap:8px}
 .cvc{min-height:36px;padding:4px 12px;font-weight:700;font-size:15px}
 .cvc small{color:var(--mute);font-weight:500}
 .cvc.ok{background:#173a26;border-color:var(--ok);color:var(--ok)}
@@ -116,7 +115,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.11.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.11.1</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -263,6 +262,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
     <button id="cvBack">← Volver</button>
     <h2>Acordes de la canción</h2>
     <span id="cvProg" class="small"></span>
+    <button type="button" id="cvFs" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <div class="cvNow">
     <div><div id="cvName" class="cvName">—</div><div id="cvLetter" class="small"></div></div>
@@ -270,8 +270,6 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   </div>
   <p id="cvStatus" class="cvStatus"></p>
   <canvas id="cvKb" aria-label="Piano para practicar el acorde"></canvas>
-  <h3 class="sub">Acordes que tiene la canción</h3>
-  <div id="cvChips" class="cvChips"></div>
   <h3 class="sub">Mapa de la canción</h3>
   <p class="small" style="margin:-4px 0 8px">Toda la canción de principio a fin, de a 4 compases por renglón, con los acordes y semiacordes de cada compás.</p>
   <div id="cvGrid" class="cvGrid"></div>
@@ -1213,7 +1211,7 @@ function songChords(){const ms=song.measures,reg=new Map(),out=[],hs=hand==='bot
   const hands=new Set([...reg.values()].map(c=>c.hand));if(hands.size>1)for(const c of reg.values())c.name+=c.hand==='L'?' (izq.)':' (der.)';
   for(const c of reg.values()){const best=[...c.v.entries()].sort((a,b)=>b[1]-a[1])[0][0];c.midis=best.split('-').map(Number);c.alts=new Set(c.v.keys())}
   return out}
-let cvOpen=false,cvMap=[],cvSel=null,cvDone=new Set(),cvCnt=new Map(),cvS={ok0:0,counted:false,bad0:0},cvTouch=new Map(),cvNextT=0,cvFlash=null;
+let cvFsOn=false,cvOpen=false,cvMap=[],cvSel=null,cvDone=new Set(),cvCnt=new Map(),cvS={ok0:0,counted:false,bad0:0},cvTouch=new Map(),cvNextT=0,cvFlash=null;
 const cvKey=()=>'pianoDeLuz.acordesCancion.'+(song&&song.title||'');
 const cvChord=k=>{for(const x of cvMap)for(const c of x.cs)if(c.key===k)return c;return null};
 const cvUniq=()=>{const seen=new Map();for(const x of cvMap)for(const c of x.cs){if(!seen.has(c.key))seen.set(c.key,{c,n:0});seen.get(c.key).n+=x.n[c.key]}return[...seen.values()]};
@@ -1224,7 +1222,7 @@ function openChords(){if(!song){msg('Primero carga una canción.',1);return}
   if(!u.length){msg(hand==='both'?'No encontré acordes en esta canción.':'Con esta mano no encontré acordes. Prueba con "Ambas".',1);return}
   cvSel=(u.find(x=>!cvDone.has(x.c.key))||u[0]).c.key;cvS={ok0:0,counted:false,bad0:0};
   cvOpen=true;$('chordView').hidden=false;document.body.style.overflow='hidden';cvRender();requestAnimationFrame(cvTick)}
-function closeChords(){cvOpen=false;$('chordView').hidden=true;document.body.style.overflow='';cvTouch.clear()}
+function closeChords(){if(cvFsOn&&!document.body.classList.contains('fs')&&(document.fullscreenElement||document.webkitFullscreenElement)){(document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});try{screen.orientation.unlock()}catch(e){}}cvFsOn=false;cvOpen=false;$('chordView').hidden=true;document.body.style.overflow='';cvTouch.clear()}
 function cvSelect(k){cvSel=k;cvS={ok0:0,counted:false,bad0:0};cvNextT=0;cvRender()}
 function cvRender(){const c=cvChord(cvSel),u=cvUniq(),need=+$('need').value||2;
   $('cvProg').textContent=`${u.filter(x=>cvDone.has(x.c.key)).length} de ${u.length} acordes dominados`+(hand==='both'?'':` · mano ${hand==='L'?'izquierda':'derecha'}`);
@@ -1234,7 +1232,6 @@ function cvRender(){const c=cvChord(cvSel),u=cvUniq(),need=+$('need').value||2;
     const pl=`Se toca ${n} ${n===1?'vez':'veces'} (compás ${where.slice(0,8).join(', ')}${where.length>8?'…':''}).`;
     $('cvStatus').textContent=done?`¡Dominado! ${pl}`:`Toca estas teclas. ${cvCnt.get(c.key)||0} de ${need}. ${pl}`}
   const chip=(c,extra)=>`<button class="cvc${cvDone.has(c.key)?' ok':''}${c.key===cvSel?' sel':''}" data-k="${c.key}" title="${c.midis.map(nname).join(' ')}">${c.name}${extra||''}</button>`;
-  $('cvChips').innerHTML=u.map(x=>chip(x.c,` <small>×${x.n}</small>`)).join('');
   // Mapa: toda la canción de principio a fin, en grupos de 4 compases
   const rows=[];for(let k=0;k<cvMap.length;k+=4)rows.push(cvMap.slice(k,k+4));const seen=new Map();
   $('cvGrid').innerHTML=rows.map(r=>{const a=r[0].i+1,b=r[r.length-1].i+1,rg=a===b?`${a}`:`${a}–${b}`,sig=r.map(x=>x.cs.map(c=>c.key).join(',')).join('|');
@@ -1282,6 +1279,10 @@ function cvKeyAt(e){const cv2=$('cvKb'),r=cv2.getBoundingClientRect(),x=e.client
 $('cvKb').addEventListener('pointerdown',e=>{e.preventDefault();const m=cvKeyAt(e);if(m===null)return;$('cvKb').setPointerCapture(e.pointerId);cvTouch.set(e.pointerId,m);ensureAudio();playNote(m,ctx.currentTime,0.8,0.8)});
 for(const ev of['pointerup','pointercancel'])$('cvKb').addEventListener(ev,e=>cvTouch.delete(e.pointerId));
 function cvListen(){const c=cvChord(cvSel);if(!c)return;ensureAudio();const t0=ctx.currentTime;c.midis.forEach(m=>playNote(m,t0,1.4,0.6))}
+$('cvFs').onclick=async()=>{const el=document.documentElement;
+  if(document.fullscreenElement||document.webkitFullscreenElement){await (document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});try{screen.orientation.unlock()}catch(e){}return}
+  try{await (el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});cvFsOn=true}catch(e){}
+  try{await screen.orientation.lock('landscape')}catch(e){}};
 $('chordsBtn').onclick=openChords;$('cvBack').onclick=closeChords;$('cvListen').onclick=cvListen;
 $('cvNext').onclick=()=>{const u=cvUniq(),i=u.findIndex(x=>x.c.key===cvSel);let j=(i+1)%u.length;for(let k=1;k<=u.length;k++){const x=u[(i+k)%u.length];if(!cvDone.has(x.c.key)){j=(i+k)%u.length;break}}cvSelect(u[j].c.key)};
 $('cvReset').onclick=()=>{cvDone=new Set();cvCnt=new Map();try{localStorage.removeItem(cvKey())}catch(e){}cvSelect(cvUniq()[0].c.key)};
