@@ -108,7 +108,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.9.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.9.1</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -267,7 +267,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   <div id="cvChips" class="cvChips"></div>
   <h3 class="sub">Mapa por compás</h3>
   <div id="cvGrid" class="cvGrid"></div>
-  <p class="small" style="margin-top:14px">Cada acorde es exactamente lo que se toca en la canción: las mismas teclas, en la misma octava, tocadas juntas (según la mano elegida: Izquierda, Derecha o Ambas). Tócalo con tu piano, con el teclado del computador o con las teclas de la pantalla (con varios dedos). Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también en todos los compases donde se repite igual. <button id="cvReset" style="min-height:32px;padding:4px 10px;font-size:13px">Borrar avance</button></p>
+  <p class="small" style="margin-top:14px">Aparecen los acordes que se tocan en la canción (3 o más notas juntas en una misma mano), cada uno una sola vez, con las teclas de la posición que más se usa en la canción. Si en la canción también aparece en otra posición, esa también vale. La mano elegida (Izquierda, Derecha o Ambas) decide qué acordes se muestran. Tócalo con tu piano, con el teclado del computador o con las teclas de la pantalla (con varios dedos). Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también en todos los compases donde se repite igual. <button id="cvReset" style="min-height:32px;padding:4px 10px;font-size:13px">Borrar avance</button></p>
 </div>
 
 <script>
@@ -1173,22 +1173,28 @@ function shapeOf(midis){midis=[...new Set(midis)].sort((a,b)=>a-b);const t=chord
   if(t){name=RN[t.r]+(t.q?' '+t.q:'')+(bass!==t.r?'/'+RN[bass]:'');letter=RL[t.r]+t.q+(bass!==t.r?'/'+RL[bass]:'');kind=QN[t.q]+(bass!==t.r?`, con ${RN[bass]} en el bajo`:'')}
   else{name=midis.map(nname).join(' + ');letter='';kind=midis.length===2?'dos notas juntas':'notas juntas'}
   return{key:midis.join('-'),midis,name,letter,kind}}
-function songChords(){const ms=song.measures,sel=n=>hand==='both'||n.hand===hand,out=ms.map((_,i)=>({i,cs:[]})),ns=notes.filter(sel);
-  for(let i=0;i<ns.length;){let j=i;while(j+1<ns.length&&ns[j+1].time-ns[i].time<0.06)j++;
-    const grp=ns.slice(i,j+1),midis=[...new Set(grp.map(n=>n.midi))],perHand=['L','R'].map(h=>new Set(grp.filter(n=>n.hand===h).map(n=>n.midi)).size);
-    if(midis.length>=3||Math.max(...perHand)>=2){const sh=shapeOf(midis),cell=out[measureAt(ns[i].time)];
-      if(cell&&!cell.cs.some(c=>c.key===sh.key))cell.cs.push(sh);if(cell)(cell.n=cell.n||{})[sh.key]=(cell.n[sh.key]||0)+1}
-    i=j+1}
+function songChords(){const ms=song.measures,out=ms.map((_,i)=>({i,cs:[],n:{}})),reg=new Map();
+  for(const h of['L','R']){if(hand!=='both'&&hand!==h)continue;const ns=notes.filter(n=>n.hand===h);
+    for(let i=0;i<ns.length;){let j=i;while(j+1<ns.length&&ns[j+1].time-ns[i].time<0.06)j++;
+      const midis=[...new Set(ns.slice(i,j+1).map(n=>n.midi))].sort((a,b)=>a-b),t=midis.length>=2?chordType(midis):null;
+      // solo acordes de verdad: 3 o más notas que forman un acorde con nombre, en la misma mano
+      if(t&&midis.length>=3){const sh=shapeOf(midis),key=h+':'+sh.name;
+        let c=reg.get(key);if(!c){c={key,name:sh.name+(hand==='both'?(h==='L'?' (izq.)':' (der.)'):''),letter:sh.letter,kind:sh.kind,hand:h,v:new Map()};reg.set(key,c)}
+        c.v.set(sh.key,(c.v.get(sh.key)||0)+1);
+        const cell=out[measureAt(ns[i].time)];if(cell){if(!cell.cs.includes(c))cell.cs.push(c);cell.n[key]=(cell.n[key]||0)+1}}
+      i=j+1}}
+  for(const c of reg.values()){const best=[...c.v.entries()].sort((a,b)=>b[1]-a[1])[0][0];c.midis=best.split('-').map(Number);c.alts=new Set(c.v.keys())}
+  for(const x of out)x.cs.sort((a,b)=>(a.hand===b.hand?0:a.hand==='L'?-1:1));
   return out.filter(x=>song.measures[x.i]<song.dur)}
 let cvOpen=false,cvMap=[],cvSel=null,cvDone=new Set(),cvCnt=new Map(),cvS={ok0:0,counted:false,bad0:0},cvTouch=new Map(),cvNextT=0,cvFlash=null;
-const cvKey=()=>'pianoDeLuz.acordesExactos.'+(song&&song.title||'');
+const cvKey=()=>'pianoDeLuz.acordesCancion.'+(song&&song.title||'');
 const cvChord=k=>{for(const x of cvMap)for(const c of x.cs)if(c.key===k)return c;return null};
 const cvUniq=()=>{const seen=new Map();for(const x of cvMap)for(const c of x.cs){if(!seen.has(c.key))seen.set(c.key,{c,n:0});seen.get(c.key).n+=x.n[c.key]}return[...seen.values()]};
 function openChords(){if(!song){msg('Primero carga una canción.',1);return}
   playing=false;updPlay();stopAll();hideBanner();
-  cvMap=songChords();{const cnt={};for(const x of cvUniq())cnt[x.c.name]=(cnt[x.c.name]||0)+1;for(const x of cvMap)for(const c of x.cs)if(cnt[c.name]>1&&!c.dup){c.dup=1;c.name+=' · '+nname(c.midis[0])}}try{cvDone=new Set(JSON.parse(localStorage.getItem(cvKey()))||[])}catch(e){cvDone=new Set()}
+  cvMap=songChords();try{cvDone=new Set(JSON.parse(localStorage.getItem(cvKey()))||[])}catch(e){cvDone=new Set()}
   cvCnt=new Map();const u=cvUniq();
-  if(!u.length){msg(hand==='both'?'Esta canción no tiene acordes: no hay notas que se toquen juntas.':'Con esta mano no hay notas que se toquen juntas. Prueba con "Ambas".',1);return}
+  if(!u.length){msg(hand==='both'?'Esta canción no tiene acordes: no hay 3 o más notas tocadas juntas en una misma mano.':'Con esta mano no hay acordes. Prueba con "Ambas".',1);return}
   cvSel=(u.find(x=>!cvDone.has(x.c.key))||u[0]).c.key;cvS={ok0:0,counted:false,bad0:0};
   cvOpen=true;$('chordView').hidden=false;document.body.style.overflow='hidden';cvRender();requestAnimationFrame(cvTick)}
 function closeChords(){cvOpen=false;$('chordView').hidden=true;document.body.style.overflow='';cvTouch.clear()}
@@ -1196,10 +1202,10 @@ function cvSelect(k){cvSel=k;cvS={ok0:0,counted:false,bad0:0};cvNextT=0;cvRender
 function cvRender(){const c=cvChord(cvSel),u=cvUniq(),need=+$('need').value||2;
   $('cvProg').textContent=`${u.filter(x=>cvDone.has(x.c.key)).length} de ${u.length} acordes dominados`+(hand==='both'?'':` · mano ${hand==='L'?'izquierda':'derecha'}`);
   if(c){const done=cvDone.has(c.key);$('cvName').textContent=c.name;$('cvName').classList.toggle('ok',done);
-    $('cvLetter').textContent=[c.letter,c.kind,'teclas: '+c.midis.map(nname).join(' – ')].filter(Boolean).join(' · ');
+    $('cvLetter').textContent=[c.letter,c.kind,'teclas: '+c.midis.map(nname).join(' – ')+(c.alts.size>1?` (en la canción también aparece en ${c.alts.size-1} ${c.alts.size===2?'otra posición, que también vale':'otras posiciones, que también valen'})`:'')].filter(Boolean).join(' · ');
     const n=u.find(x=>x.c.key===c.key).n,where=cvMap.filter(x=>x.cs.some(y=>y.key===c.key)).map(x=>x.i+1);
     const pl=`Se toca ${n} ${n===1?'vez':'veces'} (compás ${where.slice(0,8).join(', ')}${where.length>8?'…':''}).`;
-    $('cvStatus').textContent=done?`¡Dominado! ${pl}`:`Toca exactamente estas teclas. ${cvCnt.get(c.key)||0} de ${need}. ${pl}`}
+    $('cvStatus').textContent=done?`¡Dominado! ${pl}`:`Toca estas teclas. ${cvCnt.get(c.key)||0} de ${need}. ${pl}`}
   const chip=(c,extra)=>`<button class="cvc${cvDone.has(c.key)?' ok':''}${c.key===cvSel?' sel':''}" data-k="${c.key}" title="${c.midis.map(nname).join(' ')}">${c.name}${extra||''}</button>`;
   $('cvChips').innerHTML=u.map(x=>chip(x.c,` <small>×${x.n}</small>`)).join('');
   $('cvGrid').innerHTML=cvMap.map(x=>`<div class="cvCell${x.cs.length&&x.cs.every(c=>cvDone.has(c.key))?' ok':''}"><small>${x.i+1}</small>${x.cs.length?x.cs.map(c=>chip(c)).join(''):'<span class="small">—</span>'}</div>`).join('')}
@@ -1208,7 +1214,8 @@ function cvTick(now){if(!cvOpen)return;
   const c=cvChord(cvSel),u=cvUser(),need=+$('need').value||2;
   if(c&&!cvDone.has(c.key)){const want=new Set(c.midis);
     // piano, teclado o pantalla: exactamente las mismas teclas. Micrófono: todas las notas del acorde (admite error de octava).
-    const all=c.midis.every(m=>u.has(m)||(mic&&(mic.pres[m+12]||(m>=12&&mic.pres[m-12])))),extra=!mic&&[...u].some(m=>!want.has(m));
+    const mine=[...u].sort((a,b)=>a-b).join('-'),exact=!mic&&c.alts.has(mine);
+    const all=exact||c.midis.every(m=>u.has(m)||(mic&&(mic.pres[m+12]||(m>=12&&mic.pres[m-12])))),extra=!exact&&!mic&&[...u].some(m=>!want.has(m));
     if(all&&!extra){cvS.bad0=0;if(!cvS.ok0)cvS.ok0=now;
       if(!cvS.counted&&now-cvS.ok0>=150){cvS.counted=true;const n=(cvCnt.get(c.key)||0)+1;cvCnt.set(c.key,n);cvFlash={t0:now,col:COL.ok};
         if(n>=need){cvDone.add(c.key);try{localStorage.setItem(cvKey(),JSON.stringify([...cvDone]))}catch(e){}cvNextT=now+1100}
@@ -1216,7 +1223,7 @@ function cvTick(now){if(!cvOpen)return;
     else{cvS.ok0=0;if(u.size===0)cvS.counted=false;
       if(u.size>=c.midis.length&&!all||extra&&u.size>=c.midis.length){if(!cvS.bad0)cvS.bad0=now;if(cvS.bad0>0&&now-cvS.bad0>500){
         const mine=[...u].sort((a,b)=>a-b),same=chordType(mine),tgt=chordType(c.midis),sameType=same&&tgt&&same.r===tgt.r&&same.q===tgt.q;
-        $('cvStatus').textContent=`Ese no es. Tocaste ${mine.map(nname).join(' – ')}.`+(sameType?` Es el mismo acorde, pero en la canción va con estas teclas exactas: ${c.midis.map(nname).join(' – ')}.`:` Busca ${c.midis.map(nname).join(' – ')}.`);cvS.bad0=-1}}
+        $('cvStatus').textContent=`Ese no es. Tocaste ${mine.map(nname).join(' – ')}.`+(sameType?` Es el mismo acorde, pero en la canción va con estas teclas: ${c.midis.map(nname).join(' – ')}.`:` Busca ${c.midis.map(nname).join(' – ')}.`);cvS.bad0=-1}}
       else if(cvS.bad0>0)cvS.bad0=0}}
   if(cvNextT&&now>=cvNextT){cvNextT=0;const nx=cvUniq().find(x=>!cvDone.has(x.c.key));if(nx)cvSelect(nx.c.key);else{cvRender();$('cvStatus').textContent='¡Dominaste todos los acordes de la canción!'}}
   cvDraw(now,c,u);requestAnimationFrame(cvTick)}
