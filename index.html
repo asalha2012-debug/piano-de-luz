@@ -73,6 +73,22 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .sub{font-size:16px;margin:16px 0 8px}
 #chordView{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:14px 18px 30px}
 #chordView[hidden]{display:none}
+#cvFsCtl{display:none;position:fixed;top:8px;right:8px;gap:8px;z-index:60}
+#cvFsCtl button{min-width:44px;background:rgba(20,24,32,.75);border-color:rgba(255,255,255,.15);font-size:18px;padding:6px 12px}
+#chordView.cvfs{padding:10px 12px calc(var(--kbh,140px) + 10px)}
+#chordView.cvfs #cvFsCtl{display:flex}
+#chordView.cvfs .cvTop,#chordView.cvfs .cvNow .row,#chordView.cvfs .cvHelp,#chordView.cvfs .cvMapHead{display:none}
+#chordView.cvfs .cvNow{margin-top:0;padding-right:170px}
+#chordView.cvfs .cvName{font-size:26px;display:inline;margin-right:10px}
+#chordView.cvfs #cvName+#cvLetter{display:inline}
+#chordView.cvfs .cvRow{padding:4px 8px;gap:4px 10px}
+#chordView.cvfs .cvRow .lab{flex:0 0 96px;font-size:12px}
+#chordView.cvfs .cvRow .bar1{min-height:28px}
+#chordView.cvfs .cvRow .bar1 .cvc{min-height:26px;padding:1px 7px;font-size:13px}
+#chordView.cvfs .cvGrid{gap:5px}
+@media (max-width:560px){#chordView.cvfs .cvRow .lab{flex-basis:100%}}
+#chordView.cvfs .cvStatus{margin:2px 0 6px;font-size:14px}
+#chordView.cvfs #cvKb{position:fixed;left:0;right:0;bottom:0;width:100%;height:var(--kbh,140px);border-radius:0;z-index:55}
 .cvTop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .cvTop h2{margin:0;font-size:20px;flex:1;min-width:150px}
 .cvNow{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:14px}
@@ -115,7 +131,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.11.1</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.12.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -258,6 +274,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 </main>
 
 <div id="chordView" hidden>
+  <div id="cvFsCtl"><button id="cvFsListen" title="Escuchar el acorde">🔊</button><button id="cvFsNext" title="Siguiente acorde">→</button><button id="cvFsExit" title="Salir de pantalla completa">✕</button></div>
   <div class="cvTop">
     <button id="cvBack">← Volver</button>
     <h2>Acordes de la canción</h2>
@@ -270,10 +287,10 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   </div>
   <p id="cvStatus" class="cvStatus"></p>
   <canvas id="cvKb" aria-label="Piano para practicar el acorde"></canvas>
-  <h3 class="sub">Mapa de la canción</h3>
-  <p class="small" style="margin:-4px 0 8px">Toda la canción de principio a fin, de a 4 compases por renglón, con los acordes y semiacordes de cada compás.</p>
+  <h3 class="sub cvMapHead">Mapa de la canción</h3>
+  <p class="small cvMapHead" style="margin:-4px 0 8px">Toda la canción de principio a fin, de a 4 compases por renglón, con los acordes y semiacordes de cada compás.</p>
   <div id="cvGrid" class="cvGrid"></div>
-  <p class="small" style="margin-top:14px">En cada compás aparecen hasta 2 acordes por mano: las notas que se tocan juntas (acordes de 3 o más notas y semiacordes de 2), o, si el compás va arpegiado (una nota tras otra), el acorde que forman esas notas. Cada acorde se practica con las teclas de la posición que más se usa en la canción; si también aparece en otra posición, esa también vale. La mano elegida (Izquierda, Derecha o Ambas) decide qué acordes se muestran. Tócalo con tu piano, con el teclado del computador o con las teclas de la pantalla (con varios dedos). Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también en todos los compases donde se repite igual. <button id="cvReset" style="min-height:32px;padding:4px 10px;font-size:13px">Borrar avance</button></p>
+  <p class="small cvHelp" style="margin-top:14px">En cada compás aparecen hasta 2 acordes por mano: las notas que se tocan juntas (acordes de 3 o más notas y semiacordes de 2), o, si el compás va arpegiado (una nota tras otra), el acorde que forman esas notas. Cada acorde se practica con las teclas de la posición que más se usa en la canción; si también aparece en otra posición, esa también vale. La mano elegida (Izquierda, Derecha o Ambas) decide qué acordes se muestran. Tócalo con tu piano, con el teclado del computador o con las teclas de la pantalla (con varios dedos). Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también en todos los compases donde se repite igual. <button id="cvReset" style="min-height:32px;padding:4px 10px;font-size:13px">Borrar avance</button></p>
 </div>
 
 <script>
@@ -1222,7 +1239,7 @@ function openChords(){if(!song){msg('Primero carga una canción.',1);return}
   if(!u.length){msg(hand==='both'?'No encontré acordes en esta canción.':'Con esta mano no encontré acordes. Prueba con "Ambas".',1);return}
   cvSel=(u.find(x=>!cvDone.has(x.c.key))||u[0]).c.key;cvS={ok0:0,counted:false,bad0:0};
   cvOpen=true;$('chordView').hidden=false;document.body.style.overflow='hidden';cvRender();requestAnimationFrame(cvTick)}
-function closeChords(){if(cvFsOn&&!document.body.classList.contains('fs')&&(document.fullscreenElement||document.webkitFullscreenElement)){(document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});try{screen.orientation.unlock()}catch(e){}}cvFsOn=false;cvOpen=false;$('chordView').hidden=true;document.body.style.overflow='';cvTouch.clear()}
+function closeChords(){if($('chordView').classList.contains('cvfs')){$('chordView').classList.remove('cvfs');if(!document.body.classList.contains('fs')&&(document.fullscreenElement||document.webkitFullscreenElement)){(document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});try{screen.orientation.unlock()}catch(e){}}}cvFsOn=false;cvOpen=false;$('chordView').hidden=true;document.body.style.overflow='';cvTouch.clear()}
 function cvSelect(k){cvSel=k;cvS={ok0:0,counted:false,bad0:0};cvNextT=0;cvRender()}
 function cvRender(){const c=cvChord(cvSel),u=cvUniq(),need=+$('need').value||2;
   $('cvProg').textContent=`${u.filter(x=>cvDone.has(x.c.key)).length} de ${u.length} acordes dominados`+(hand==='both'?'':` · mano ${hand==='L'?'izquierda':'derecha'}`);
@@ -1256,11 +1273,17 @@ function cvTick(now){if(!cvOpen)return;
       else if(cvS.bad0>0)cvS.bad0=0}}
   if(cvNextT&&now>=cvNextT){cvNextT=0;const nx=cvUniq().find(x=>!cvDone.has(x.c.key));if(nx)cvSelect(nx.c.key);else{cvRender();$('cvStatus').textContent='¡Dominaste todos los acordes de la canción!'}}
   cvDraw(now,c,u);requestAnimationFrame(cvTick)}
-function cvLayout(W){const c=cvChord(cvSel),lo0=c?c.midis[0]:60,hi0=c?c.midis[c.midis.length-1]:71,oct=W<640?2:3;
+function cvLayout(W){const c=cvChord(cvSel);
+  if($('chordView').classList.contains('cvfs')){let L=lo,Hh=hi;if(c){while(c.midis[0]<L&&L>21)L-=12;while(c.midis[c.midis.length-1]>Hh&&Hh<108)Hh+=12}L=Math.max(21,L);Hh=Math.min(108,Hh);
+    let nw=0;for(let m=L;m<=Hh;m++)if(!isBlack(m))nw++;const ww=W/nw,bw=ww*0.62,K={};let wi=0;
+    for(let m=L;m<=Hh;m++){if(isBlack(m))K[m]={x:wi*ww-bw/2,w:bw,b:true};else{K[m]={x:wi*ww,w:ww,b:false};wi++}}return{K,L,Hh,ww}}
+  const lo0=c?c.midis[0]:60,hi0=c?c.midis[c.midis.length-1]:71,oct=W<640?2:3;
   let L=Math.max(21,Math.floor(lo0/12)*12);let Hh=Math.min(108,L+oct*12-1);while(Hh<hi0&&Hh<108)Hh+=12;Hh=Math.min(108,Hh);
   let nw=0;for(let m=L;m<=Hh;m++)if(!isBlack(m))nw++;const ww=W/nw,bw=ww*0.62,K={};let wi=0;
   for(let m=L;m<=Hh;m++){if(isBlack(m))K[m]={x:wi*ww-bw/2,w:bw,b:true};else{K[m]={x:wi*ww,w:ww,b:false};wi++}}return{K,L,Hh}}
-function cvDraw(now,c,u){const cv2=$('cvKb'),g2=cv2.getContext('2d'),[W,H]=fit(cv2,g2),{K,L,Hh}=cvLayout(W);
+function cvDraw(now,c,u){const cv2=$('cvKb');
+  if($('chordView').classList.contains('cvfs')){const{ww}=cvLayout(innerWidth),kh=Math.round(Math.min(160,Math.max(80,ww*5.2)))+'px';if($('chordView').style.getPropertyValue('--kbh')!==kh)$('chordView').style.setProperty('--kbh',kh)}
+  const g2=cv2.getContext('2d'),[W,H]=fit(cv2,g2),{K,L,Hh}=cvLayout(W);
   g2.fillStyle='#07090d';g2.fillRect(0,0,W,H);
   const want=new Set(c?c.midis:[]),done=c&&cvDone.has(c.key),col=done?COL.ok:COL.R;
   const rect=(x,y,w,h,r)=>{g2.beginPath();g2.roundRect?g2.roundRect(x,y,w,h,r):g2.rect(x,y,w,h)};
@@ -1280,9 +1303,13 @@ $('cvKb').addEventListener('pointerdown',e=>{e.preventDefault();const m=cvKeyAt(
 for(const ev of['pointerup','pointercancel'])$('cvKb').addEventListener(ev,e=>cvTouch.delete(e.pointerId));
 function cvListen(){const c=cvChord(cvSel);if(!c)return;ensureAudio();const t0=ctx.currentTime;c.midis.forEach(m=>playNote(m,t0,1.4,0.6))}
 $('cvFs').onclick=async()=>{const el=document.documentElement;
-  if(document.fullscreenElement||document.webkitFullscreenElement){await (document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});try{screen.orientation.unlock()}catch(e){}return}
-  try{await (el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});cvFsOn=true}catch(e){}
+  if($('chordView').classList.contains('cvfs')){cvFsOff();return}
+  $('chordView').classList.add('cvfs');cvFsOn=true;
+  try{await (el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'})}catch(e){}
   try{await screen.orientation.lock('landscape')}catch(e){}};
+function cvFsOff(){$('chordView').classList.remove('cvfs');if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});try{screen.orientation.unlock()}catch(e){}cvFsOn=false}
+$('cvFsExit').onclick=cvFsOff;$('cvFsListen').onclick=()=>cvListen();$('cvFsNext').onclick=()=>$('cvNext').click();
+for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&$('chordView').classList.contains('cvfs')&&(document.fullscreenEnabled||document.webkitFullscreenEnabled))$('chordView').classList.remove('cvfs')});
 $('chordsBtn').onclick=openChords;$('cvBack').onclick=closeChords;$('cvListen').onclick=cvListen;
 $('cvNext').onclick=()=>{const u=cvUniq(),i=u.findIndex(x=>x.c.key===cvSel);let j=(i+1)%u.length;for(let k=1;k<=u.length;k++){const x=u[(i+k)%u.length];if(!cvDone.has(x.c.key)){j=(i+k)%u.length;break}}cvSelect(u[j].c.key)};
 $('cvReset').onclick=()=>{cvDone=new Set();cvCnt=new Map();try{localStorage.removeItem(cvKey())}catch(e){}cvSelect(cvUniq()[0].c.key)};
