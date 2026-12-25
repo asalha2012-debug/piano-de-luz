@@ -147,7 +147,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.17.2</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.17.3</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -242,12 +242,12 @@ button.danger{border-color:var(--bad);color:var(--bad)}
   <div class="grid">
     <section class="card">
       <h2>Repetir una parte</h2>
-      <div class="row">
+      <div class="row" style="display:none">
         <button id="loopBtn">Repetir parte: no</button>
         <button id="nextSec" disabled>Siguiente parte →</button>
       </div>
-      <p class="small" style="margin:8px 0">Arrastra sobre la línea de tiempo para elegir los compases, o activa la repetición y se marcarán 2 compases desde donde estás.</p>
-      <div class="row" style="gap:14px">
+      <p class="small" style="display:none">Arrastra sobre la línea de tiempo para elegir los compases, o activa la repetición y se marcarán 2 compases desde donde estás.</p>
+      <div class="row" style="gap:14px;margin-top:4px">
         <label>Seguidas para dominarla <input type="number" id="need" min="1" max="20" value="2"></label>
         <label>Precisión mínima <input type="number" id="minAcc" min="50" max="100" step="5" value="90">%</label>
       </div>
@@ -268,10 +268,10 @@ button.danger{border-color:var(--bad);color:var(--bad)}
         <span class="small">Nivel</span><div class="meter"><i id="lvl"></i></div>
       </div>
       <label style="margin-top:10px">Sensibilidad <input type="range" id="sens" min="1" max="10" value="6"></label><br>
-      <label style="margin-top:6px"><input type="checkbox" id="micWrong" checked> Contar notas equivocadas con el micrófono</label>
-      <p class="small" style="margin:10px 0 0">Oigo: <b id="heard" style="color:var(--ink)">–</b></p>
+      <label style="display:none"><input type="checkbox" id="micWrong" checked> Contar notas equivocadas con el micrófono</label>
+      <p class="small" style="display:none">Oigo: <b id="heard" style="color:var(--ink)">–</b></p>
       <p class="small" id="lastWrong" style="margin:4px 0 0;color:var(--bad)"></p>
-      <p class="small" id="midiDiag" hidden style="margin:8px 0 0;color:var(--ink)"></p>
+      <p class="small" id="midiDiag" hidden style="display:none"></p>
       <p class="small" id="midiLast" style="margin:4px 0 0;color:var(--ok)"></p>
       <p class="small" id="inStatus" style="margin:6px 0 0">Sin micrófono ni piano conectado. Puedes probar con el teclado del computador: fila <kbd>Z</kbd>…<kbd>M</kbd> y fila <kbd>Q</kbd>…<kbd>P</kbd>; <kbd>↑</kbd>/<kbd>↓</kbd> cambian la octava.</p>
     </section>
