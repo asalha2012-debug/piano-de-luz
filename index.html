@@ -87,7 +87,14 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 .cvc small{color:var(--mute);font-weight:500}
 .cvc.ok{background:#173a26;border-color:var(--ok);color:var(--ok)}
 .cvc.sel{outline:2px solid var(--acc);outline-offset:1px}
-.cvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.cvGrid{display:flex;flex-direction:column;gap:8px}
+.cvRow{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel)}
+.cvRow.ok{border-color:var(--ok)}
+.cvRow .lab{flex:0 0 150px;color:var(--mute);font-size:13px;line-height:1.3}
+.cvRow .lab b{color:var(--ink);font-weight:600}
+.cvRow .seq{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}
+.cvRow .ar{color:var(--mute)}
+@media (max-width:560px){.cvRow .lab{flex-basis:100%}}
 .cvCell{border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--panel)}
 .cvCell>small{width:100%;color:var(--mute);font-size:12px}
 .cvCell.ok{border-color:var(--ok)}
@@ -108,7 +115,7 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.9.1</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.10.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -265,7 +272,8 @@ kbd{background:#222a37;border-radius:5px;padding:1px 6px;font-size:13px}
   <canvas id="cvKb" aria-label="Piano para practicar el acorde"></canvas>
   <h3 class="sub">Acordes que tiene la canción</h3>
   <div id="cvChips" class="cvChips"></div>
-  <h3 class="sub">Mapa por compás</h3>
+  <h3 class="sub">Mapa de la canción</h3>
+  <p class="small" style="margin:-4px 0 8px">Los acordes en el orden en que se tocan, de a 4 por renglón. Los compases sin acordes se saltan, y los renglones que se repiten igual aparecen una sola vez.</p>
   <div id="cvGrid" class="cvGrid"></div>
   <p class="small" style="margin-top:14px">Aparecen los acordes que se tocan en la canción (3 o más notas juntas en una misma mano), cada uno una sola vez, con las teclas de la posición que más se usa en la canción. Si en la canción también aparece en otra posición, esa también vale. La mano elegida (Izquierda, Derecha o Ambas) decide qué acordes se muestran. Tócalo con tu piano, con el teclado del computador o con las teclas de la pantalla (con varios dedos). Cuando te sale las veces de "Seguidas para dominarla", queda en verde, y también en todos los compases donde se repite igual. <button id="cvReset" style="min-height:32px;padding:4px 10px;font-size:13px">Borrar avance</button></p>
 </div>
@@ -1179,10 +1187,11 @@ function songChords(){const ms=song.measures,out=ms.map((_,i)=>({i,cs:[],n:{}}))
       const midis=[...new Set(ns.slice(i,j+1).map(n=>n.midi))].sort((a,b)=>a-b),t=midis.length>=2?chordType(midis):null;
       // solo acordes de verdad: 3 o más notas que forman un acorde con nombre, en la misma mano
       if(t&&midis.length>=3){const sh=shapeOf(midis),key=h+':'+sh.name;
-        let c=reg.get(key);if(!c){c={key,name:sh.name+(hand==='both'?(h==='L'?' (izq.)':' (der.)'):''),letter:sh.letter,kind:sh.kind,hand:h,v:new Map()};reg.set(key,c)}
+        let c=reg.get(key);if(!c){c={key,name:sh.name,letter:sh.letter,kind:sh.kind,hand:h,v:new Map()};reg.set(key,c)}
         c.v.set(sh.key,(c.v.get(sh.key)||0)+1);
         const cell=out[measureAt(ns[i].time)];if(cell){if(!cell.cs.includes(c))cell.cs.push(c);cell.n[key]=(cell.n[key]||0)+1}}
       i=j+1}}
+  const hands=new Set([...reg.values()].map(c=>c.hand));if(hands.size>1)for(const c of reg.values())c.name+=c.hand==='L'?' (izq.)':' (der.)';
   for(const c of reg.values()){const best=[...c.v.entries()].sort((a,b)=>b[1]-a[1])[0][0];c.midis=best.split('-').map(Number);c.alts=new Set(c.v.keys())}
   for(const x of out)x.cs.sort((a,b)=>(a.hand===b.hand?0:a.hand==='L'?-1:1));
   return out.filter(x=>song.measures[x.i]<song.dur)}
@@ -1208,7 +1217,13 @@ function cvRender(){const c=cvChord(cvSel),u=cvUniq(),need=+$('need').value||2;
     $('cvStatus').textContent=done?`¡Dominado! ${pl}`:`Toca estas teclas. ${cvCnt.get(c.key)||0} de ${need}. ${pl}`}
   const chip=(c,extra)=>`<button class="cvc${cvDone.has(c.key)?' ok':''}${c.key===cvSel?' sel':''}" data-k="${c.key}" title="${c.midis.map(nname).join(' ')}">${c.name}${extra||''}</button>`;
   $('cvChips').innerHTML=u.map(x=>chip(x.c,` <small>×${x.n}</small>`)).join('');
-  $('cvGrid').innerHTML=cvMap.map(x=>`<div class="cvCell${x.cs.length&&x.cs.every(c=>cvDone.has(c.key))?' ok':''}"><small>${x.i+1}</small>${x.cs.length?x.cs.map(c=>chip(c)).join(''):'<span class="small">—</span>'}</div>`).join('')}
+  // Mapa: acordes en orden (sin repetir el mismo seguido), de a 4 por renglón; un hueco largo sin acordes empieza renglón nuevo
+  const ev=[];for(const x of cvMap)for(const c of x.cs){const l=ev[ev.length-1];if(l&&l.c===c){l.m2=x.i;continue}ev.push({c,m1:x.i,m2:x.i})}
+  const rows=[];let cur=null;
+  for(const e of ev){if(!cur||cur.ev.length>=4||e.m1-cur.ev[cur.ev.length-1].m2>2){cur={ev:[]};rows.push(cur)}cur.ev.push(e)}
+  const groups=[];for(const r of rows){const k=r.ev.map(e=>e.c.key).join('|'),a=r.ev[0].m1+1,b=r.ev[r.ev.length-1].m2+1,rg=a===b?`${a}`:`${a}–${b}`;
+    const g=groups.find(x=>x.k===k);if(g)g.rg.push(rg);else groups.push({k,ev:r.ev,rg:[rg]})}
+  $('cvGrid').innerHTML=groups.map(g=>`<div class="cvRow${g.ev.every(e=>cvDone.has(e.c.key))?' ok':''}"><div class="lab"><b>${g.rg[0].includes('–')?'Compases':'Compás'} ${g.rg[0]}</b>${g.rg.length>1?`<br>se repite en ${g.rg.slice(1).join(', ')}`:''}</div><div class="seq">${g.ev.map(e=>chip(e.c)).join('<span class="ar">→</span>')}</div></div>`).join('')}
 function cvUser(){const u=new Set([...heldKb,...heldMidi,...cvTouch.values()]);if(mic)for(let m=21;m<=108;m++)if(mic.pres[m])u.add(m);return u}
 function cvTick(now){if(!cvOpen)return;
   const c=cvChord(cvSel),u=cvUser(),need=+$('need').value||2;
