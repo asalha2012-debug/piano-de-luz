@@ -146,7 +146,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.15.0</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.16.0</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -209,7 +209,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
   </section>
   <div id="stageWrap">
     <canvas id="stage"></canvas>
-    <div id="fsCtl"><button id="fsView" title="Cambiar vista: luces o partitura">🎼</button><button id="fsRestart" title="Volver al inicio (o al inicio de la parte que se repite)" aria-label="Reiniciar">⟲</button><button id="fsPlay" title="Tocar o pausar">▶</button><button id="fsExit" title="Salir de pantalla completa">✕</button></div>
+    <div id="fsCtl"><button id="fsView" title="Cambiar vista: luces o partitura">🎼</button><button id="fsRestartAll" title="Reiniciar la canción completa (desde el principio, sin repetir partes)" aria-label="Reiniciar la canción completa">⏮</button><button id="fsRestart" title="Volver al inicio (o al inicio de la parte que se repite)" aria-label="Reiniciar">⟲</button><button id="fsPlay" title="Tocar o pausar">▶</button><button id="fsExit" title="Salir de pantalla completa">✕</button></div>
     <div id="banner"><b id="bTitle"></b><div id="bText" class="small"></div><div class="row" id="bBtns"></div></div>
   </div>
   <canvas id="timeline" aria-label="Línea de tiempo: haz clic para saltar, arrastra para marcar una parte a repetir"></canvas>
@@ -1230,6 +1230,7 @@ function fitFs(){const st=$('stage');if(!document.body.classList.contains('fs'))
 function setFs(on){document.body.classList.toggle('fs',on);fitFs();requestAnimationFrame(fitFs)}
 $('fsPlay').onclick=()=>$('play').click();
 $('fsRestart').onclick=()=>$('restart').click();
+$('fsRestartAll').onclick=()=>{if(!song)return;hideBanner();drill=null;pendingDrill=null;if(loopOn){loopOn=false;hist=[];streak=0;renderHist();updLoopUI()}seek(song.first-lead());showToast('Desde el principio de la canción',1600)};
 $('fsExit').onclick=()=>$('fsBtn').onclick();
 $('fsBtn').onclick=async()=>{const el=document.documentElement,on=document.body.classList.contains('fs');
   if(on){if(document.fullscreenElement||document.webkitFullscreenElement)await (document.exitFullscreen||document.webkitExitFullscreen).call(document).catch(()=>{});
