@@ -147,7 +147,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 <body>
 <header>
   <div class="top">
-    <h1>Piano <span>de luz</span><sup id="ver">v2.17.4</sup></h1>
+    <h1>Piano <span>de luz</span><sup id="ver">v2.17.5</sup></h1>
     <button type="button" id="fsBtn" title="Pantalla completa" aria-label="Pantalla completa" style="font-size:22px;min-width:44px;padding:4px 10px">⛶</button>
   </div>
   <form class="load" id="loadForm">
@@ -816,11 +816,16 @@ function draw(now){
   for(let m=lo;m<=hi;m++)if(act[m]){const k=K[m],gr=g.createRadialGradient(k.x+k.w/2,hitY,0,k.x+k.w/2,hitY,k.w*1.6);
     gr.addColorStop(0,alpha(COL[act[m]],0.55));gr.addColorStop(1,alpha(COL[act[m]],0));g.fillStyle=gr;g.fillRect(k.x-k.w*1.6,hitY-k.w*1.6,k.w*4.2,k.w*1.6)}
   // aviso de espera
-  if(playing&&mode==='wait'&&waiting){const c=currentChord();if(c){const txt='Toca: '+c.notes.filter(n=>!n.hit).map(n=>nname(n.midi)).join(' + ');
+  // en pantalla completa: solo en qué compás vas; fuera de ella, el aviso de qué tocar
+  const isFs=document.body.classList.contains('fs');let topBox=false;
+  if(isFs&&song){const ms=song.measures,tot=ms.filter(x=>x<song.dur-0.01).length,cur=Math.min(tot,(t<ms[0]?0:measureAt(t))+1);
+    const txt=`Compás ${cur} de ${tot}`;g.font='700 18px Figtree,sans-serif';g.textAlign='center';const tw=g.measureText(txt).width+28;
+    g.fillStyle='rgba(10,14,20,0.85)';rr(W/2-tw/2,14,tw,36,10);g.fill();g.fillStyle='#ffd24f';g.fillText(txt,W/2,38);topBox=true}
+  else if(playing&&mode==='wait'&&waiting){const c=currentChord();if(c){const txt='Toca: '+c.notes.filter(n=>!n.hit).map(n=>nname(n.midi)).join(' + ');
     g.font='700 18px Figtree,sans-serif';g.textAlign='center';const tw=g.measureText(txt).width+28;
-    g.fillStyle='rgba(10,14,20,0.85)';rr(W/2-tw/2,14,tw,36,10);g.fill();g.fillStyle='#ffd24f';g.fillText(txt,W/2,38)}}
+    g.fillStyle='rgba(10,14,20,0.85)';rr(W/2-tw/2,14,tw,36,10);g.fill();g.fillStyle='#ffd24f';g.fillText(txt,W/2,38);topBox=true}}
   if(toast&&now<toast.until){const a=Math.min(1,(toast.until-now)/400);g.globalAlpha=a;g.font='700 17px Figtree,sans-serif';g.textAlign='center';
-    const tw=g.measureText(toast.text).width+32,ty=playing&&mode==='wait'&&waiting?62:14;g.fillStyle='rgba(10,14,20,0.9)';rr(W/2-tw/2,ty,tw,36,10);g.fill();
+    const tw=g.measureText(toast.text).width+32,ty=topBox?62:14;g.fillStyle='rgba(10,14,20,0.9)';rr(W/2-tw/2,ty,tw,36,10);g.fill();
     g.lineWidth=1.5;g.strokeStyle='#ffd24f';g.stroke();g.fillStyle='#fff';g.fillText(toast.text,W/2,ty+24);g.globalAlpha=1}
   if(playing&&mode==='wait'&&wrong>0){g.font='700 15px Figtree,sans-serif';g.textAlign='right';g.fillStyle=COL.bad;g.fillText('Desaciertos: '+wrong,W-14,30)}
   if(now-badT<450){g.fillStyle=`rgba(255,77,94,${0.18*(1-(now-badT)/450)})`;g.fillRect(0,0,W,hitY)}
@@ -1243,7 +1248,7 @@ $('fsRestart').onclick=()=>$('restart').click();
 $('fsNextBar').onclick=()=>{if(!song)return;const ms=song.measures,i=t<ms[0]?-1:measureAt(t),nx=ms[i+1];
   if(nx===undefined||nx>=song.dur-0.01){showToast('Ya estás en el último compás',1400);return}
   hideBanner();if(loopOn&&(nx<A-0.001||nx>=B-0.001)){drill=null;loopOn=false;hist=[];streak=0;renderHist();updLoopUI()}
-  pendingDrill=null;seek(nx-0.001);showToast('Compás '+(i+2),1200)};
+  pendingDrill=null;seek(nx-0.001)};
 $('fsRestartAll').onclick=()=>{if(!song)return;hideBanner();drill=null;pendingDrill=null;if(loopOn){loopOn=false;hist=[];streak=0;renderHist();updLoopUI()}seek(song.first-lead());showToast('Desde el principio de la canción',1600)};
 $('fsExit').onclick=()=>$('fsBtn').onclick();
 $('fsBtn').onclick=async()=>{const el=document.documentElement,on=document.body.classList.contains('fs');
